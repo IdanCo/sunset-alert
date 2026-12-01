@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sunset Alerts for Slack</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="sun" aria-hidden="true"></span>
+      <h1>Sunset Alerts</h1>
+      <p>Post a daily reminder in your Slack channel before the sun goes down.</p>
+    </header>
+
+    <form method="post" action="/api/register">
+      <label for="webhook">Slack incoming webhook</label>
+      <input id="webhook" name="webhook" type="password" required maxlength="200" autocomplete="off" placeholder="https://hooks.slack.com/services/…">
+      <p class="hint">Create an incoming webhook for the channel where you want reminders. <a href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer">Slack setup guide</a></p>
+
+      <label for="city">Office location</label>
+      <select id="city">
+        <option value="tel-aviv">Tel Aviv</option>
+        <option value="london">London</option>
+        <option value="new-york">New York</option>
+        <option value="san-francisco">San Francisco</option>
+        <option value="sydney">Sydney</option>
+        <option value="custom">Enter coordinates</option>
+      </select>
+      <fieldset id="custom" hidden disabled>
+        <legend>Office coordinates</legend>
+        <label>Location name <input name="name" required maxlength="80"></label>
+        <div class="coordinates">
+          <label>Latitude <input name="latitude" type="number" min="-90" max="90" step="any" required></label>
+          <label>Longitude <input name="longitude" type="number" min="-180" max="180" step="any" required></label>
+        </div>
+        <label>Time zone <input name="timezone" required maxlength="80" placeholder="Asia/Jerusalem"></label>
+      </fieldset>
+
+      <label for="offset">Minutes before sunset</label>
+      <input id="offset" name="offsetMinutes" type="number" min="0" max="120" value="15" required>
+      <button>Register channel</button>
+      <p id="result" role="status" aria-live="polite" hidden></p>
+    </form>
+  </main>
+</body>
+</html>

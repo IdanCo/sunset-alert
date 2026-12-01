@@ -1,0 +1,15 @@
+{
+  "hosting": {
+    "public": "public",
+    "rewrites": [{ "source": "/api/register", "function": { "functionId": "register", "region": "europe-west1" } }],
+    "headers": [{ "source": "**", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }] }]
+  },
+  "functions": { "source": "functions", "runtime": "nodejs22" },
+  "firestore": { "rules": "firestore.rules" },
+  "emulators": {
+    "hosting": { "port": 5018 },
+    "functions": { "port": 5019 },
+    "firestore": { "port": 8089 },
+    "ui": { "enabled": false }
+  }
+}
