@@ -11,10 +11,26 @@ const custom = document.querySelector('#custom');
 const result = document.querySelector('#result');
 const submit = form.querySelector('button');
 
-city.addEventListener('change', () => {
+const sampleCity = document.querySelector('#sample-city');
+const sampleTime = document.querySelector('#sample-time');
+const offset = form.elements.offsetMinutes;
+const exampleClock = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
+});
+
+function updatePreview() {
   custom.hidden = city.value !== 'custom';
   custom.disabled = custom.hidden;
-});
+  sampleCity.textContent = offices[city.value]?.name || form.elements.namedItem('name').value.trim() || 'your office';
+  const fireTime = Date.UTC(2026, 5, 15, 18, 30) - offset.valueAsNumber * 60_000;
+  sampleTime.textContent = offset.validity.valid ? exampleClock.format(fireTime) : '';
+}
+
+city.addEventListener('change', updatePreview);
+offset.addEventListener('input', updatePreview);
+form.elements.namedItem('name').addEventListener('input', updatePreview);
+window.addEventListener('pageshow', updatePreview);
+updatePreview();
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -26,7 +42,7 @@ form.addEventListener('submit', async (event) => {
     timezone: data.get('timezone').trim(),
   };
   submit.disabled = true;
-  result.hidden = false;
+  submit.firstChild.textContent = 'Registering… ';
   result.dataset.state = '';
   result.textContent = 'Saving your alert…';
   try {
@@ -48,5 +64,6 @@ form.addEventListener('submit', async (event) => {
     result.textContent = error.message;
   } finally {
     submit.disabled = false;
+    submit.firstChild.textContent = 'Register channel ';
   }
 });

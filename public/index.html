@@ -3,47 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <meta name="description" content="Set up a daily Slack reminder for your team before sunset at the office.">
   <title>Sunset Alerts for Slack</title>
+  <link rel="icon" href="/assets/sunset.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <span class="sun" aria-hidden="true"></span>
-      <h1>Sunset Alerts</h1>
-      <p>Post a daily reminder in your Slack channel before the sun goes down.</p>
-    </header>
-
-    <form method="post" action="/api/register">
-      <label for="webhook">Slack incoming webhook</label>
-      <input id="webhook" name="webhook" type="password" required maxlength="200" autocomplete="off" placeholder="https://hooks.slack.com/services/…">
-      <p class="hint">Create an incoming webhook for the channel where you want reminders. <a href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer">Slack setup guide</a></p>
-
-      <label for="city">Office location</label>
-      <select id="city">
-        <option value="tel-aviv">Tel Aviv</option>
-        <option value="london">London</option>
-        <option value="new-york">New York</option>
-        <option value="san-francisco">San Francisco</option>
-        <option value="sydney">Sydney</option>
-        <option value="custom">Enter coordinates</option>
-      </select>
-      <fieldset id="custom" hidden disabled>
-        <legend>Office coordinates</legend>
-        <label>Location name <input name="name" required maxlength="80"></label>
-        <div class="coordinates">
-          <label>Latitude <input name="latitude" type="number" min="-90" max="90" step="any" required></label>
-          <label>Longitude <input name="longitude" type="number" min="-180" max="180" step="any" required></label>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 1-2 2a4 4 0 0 0 6 6l2-2m-4-8 2-2a4 4 0 0 1 6 6l-2 2"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="slack" viewBox="0 0 24 24">
+      <g stroke="none"><path fill="#36c5f0" d="M8 1a2.5 2.5 0 0 1 2.5 2.5V6H8a2.5 2.5 0 1 1 0-5ZM3.5 7H10.5v5H3.5a2.5 2.5 0 1 1 0-5Z"/><path fill="#2eb67d" d="M23 8a2.5 2.5 0 0 1-2.5 2.5H18V8a2.5 2.5 0 0 1 5 0ZM17 3.5v7h-5v-7a2.5 2.5 0 0 1 5 0Z"/><path fill="#ecb22e" d="M16 23a2.5 2.5 0 0 1-2.5-2.5V18H16a2.5 2.5 0 0 1 0 5Zm4.5-6h-7v-5h7a2.5 2.5 0 0 1 0 5Z"/><path fill="#e01e5a" d="M1 16a2.5 2.5 0 0 1 2.5-2.5H6V16a2.5 2.5 0 0 1-5 0Zm6 4.5v-7h5v7a2.5 2.5 0 0 1-5 0Z"/></g>
+    </symbol>
+  </svg>
+  <header class="masthead frame">
+    <a class="brand" href="/"><img src="/assets/sunset.svg" width="35" height="30" alt="">Sunset Alerts</a>
+    <a class="guide" href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer">Slack setup guide <svg class="icon"><use href="#external"/></svg></a>
+  </header>
+  <main class="frame">
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <h1 id="headline">Catch the<br>last light.</h1>
+        <p>A daily Slack reminder to look up from your desk before the sun sets at your office.</p>
+      </div>
+    </section>
+    <div class="workbench">
+      <section aria-labelledby="setup">
+        <h2 id="setup">Set up your alert</h2>
+        <p class="intro">Choose where and when your team gets a reminder.</p>
+        <form method="post" action="/api/register">
+          <label for="webhook">Slack webhook URL</label>
+          <div class="input-with-icon">
+            <svg class="icon"><use href="#link"/></svg>
+            <input id="webhook" name="webhook" type="password" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-hint">
+          </div>
+          <p class="hint" id="webhook-hint">Use the incoming webhook for the channel you want to notify.</p>
+          <div class="settings">
+            <div><label for="city">Office location</label>
+              <div class="select-wrap"><select id="city">
+                <option value="tel-aviv">Tel Aviv</option><option value="london">London</option>
+                <option value="new-york">New York</option><option value="san-francisco">San Francisco</option>
+                <option value="sydney">Sydney</option><option value="custom">Enter coordinates</option>
+              </select><svg class="icon"><use href="#chevron"/></svg></div>
+            </div>
+            <div><label for="offset">Minutes before sunset</label>
+              <input id="offset" name="offsetMinutes" type="number" min="0" max="120" value="15" required>
+            </div>
+          </div>
+          <fieldset id="custom" hidden disabled>
+            <legend>Office coordinates</legend>
+            <label for="office-name">Location name</label><input id="office-name" name="name" required maxlength="80">
+            <div class="coordinates">
+              <div><label for="lat">Latitude</label><input id="lat" name="latitude" type="number" min="-90" max="90" step="any" required></div>
+              <div><label for="lon">Longitude</label><input id="lon" name="longitude" type="number" min="-180" max="180" step="any" required></div>
+            </div>
+            <label for="timezone">Time zone</label><input id="timezone" name="timezone" required maxlength="80" placeholder="Asia/Jerusalem">
+          </fieldset>
+          <button type="submit">Register channel <svg class="icon"><use href="#arrow"/></svg></button>
+          <p class="private"><svg class="icon"><use href="#lock"/></svg>Your webhook is stored privately.</p>
+          <p id="result" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <aside aria-labelledby="preview-title">
+        <h2 id="preview-title">In your channel</h2>
+        <p class="intro">A preview of the reminder your team will see.</p>
+        <div class="message-card">
+          <div class="channel"><svg class="slack-mark" aria-hidden="true"><use href="#slack"/></svg><span># your-channel</span></div>
+          <div class="message">
+            <div class="avatar"><img src="/assets/sunset.svg" alt="" width="28" height="24"></div>
+            <div><div class="byline"><strong>Sunset Alerts</strong><span class="app-tag">APP</span><span id="sample-time">6:15 PM</span></div>
+              <p>Sunset in <span id="sample-city">Tel Aviv</span> at 15 Jun 2026, 18:30 (local time).</p>
+            </div>
+          </div>
         </div>
-        <label>Time zone <input name="timezone" required maxlength="80" placeholder="Asia/Jerusalem"></label>
-      </fieldset>
-
-      <label for="offset">Minutes before sunset</label>
-      <input id="offset" name="offsetMinutes" type="number" min="0" max="120" value="15" required>
-      <button>Register channel</button>
-      <p id="result" role="status" aria-live="polite" hidden></p>
-    </form>
+        <p class="example"><svg class="icon"><use href="#clock"/></svg>Example shown for a 6:30 PM sunset.</p>
+      </aside>
+    </div>
   </main>
 </body>
 </html>
