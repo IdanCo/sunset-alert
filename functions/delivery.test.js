@@ -6,6 +6,7 @@ import { nextSunset } from './next-sunset.js';
 import { buildPreview } from './preview.js';
 import { sunsetMessage } from './sunset-message.js';
 import { webhookPayload } from './webhook.js';
+import { createEmulatorWebhookCipher } from './webhook-credentials.js';
 
 test('overlapping workers deliver generated Slack copy and the Teams fallback once each', async () => {
   const office = {
@@ -13,9 +14,11 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
     timezone: 'Asia/Jerusalem', offsetMinutes: 15,
   };
   const next = nextSunset(office, new Date('2026-06-15T00:00:00Z'));
+  const cipher = createEmulatorWebhookCipher('ab'.repeat(32));
+  const slackWebhook = 'https://hooks.slack.com/services/T123/B123/TestToken';
   const records = new Map([
     ['slack', {
-      ...office, next, webhook: 'https://hooks.slack.com/services/T123/B123/TestToken',
+      ...office, next, webhookCiphertext: await cipher.encrypt(slackWebhook, 'slack'),
     }],
     ['teams', {
       ...office, next, platform: 'teams',
@@ -78,7 +81,12 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
       });
     },
   });
-  const options = { forecast: async alert => alert.platform === 'teams' ? rain : conditions, generateCopy };
+  const options = {
+    forecast: async alert => alert.platform === 'teams' ? rain : conditions,
+    generateCopy,
+    decryptWebhook: cipher.decrypt,
+    allowLegacyWebhooks: true,
+  };
   const beforeAlert = new Date(now.getTime() - 60_000);
   const slackPreview = await buildPreview(office, office.offsetMinutes, beforeAlert, options);
   const teamsPreview = await buildPreview(office, office.offsetMinutes, beforeAlert, {
@@ -94,6 +102,7 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
   }
   assert.equal(calls.length, 2);
   const slack = calls.find(({ body }) => body.mrkdwn === false);
+  assert.equal(slack.url, slackWebhook);
   assert.equal(slack.body.text, sunsetMessage({ ...office, next }, conditions,
     'Take a moment by the window before the day winds down.'));
   assert.equal(slack.body.text, slackPreview.message);
