@@ -17,24 +17,16 @@ Create a symmetric Cloud KMS key for webhooks, and create two dedicated service 
 | `WEBHOOK_KMS_KEY` | Full Cloud KMS key resource name, ending in `/cryptoKeys/KEY_NAME` |
 | `REGISTER_SERVICE_ACCOUNT` | Registration runtime service account email |
 | `DELIVERY_SERVICE_ACCOUNT` | Scheduler runtime service account email |
-| `ALLOW_LEGACY_WEBHOOKS` | Defaults to `false`. Set to `true` on the scheduler temporarily during an existing-data migration. |
 
 Grant the registration account `roles/cloudkms.cryptoKeyEncrypter` and the delivery account `roles/cloudkms.cryptoKeyDecrypter` on that key. Each account needs Firestore document access for its work. Use `roles/datastore.user` scoped to the app database where supported. Leave the project Editor role off both accounts. If Gemini copy is enabled, grant the scheduler the Vertex AI permission described in [WEATHER.md](WEATHER.md). Restrict who can deploy as or impersonate the delivery identity. Keep the deployed Firestore client rules set to deny access.
 
-### Migrate existing registrations
+### Rollout
 
-1. Provision the key and service accounts. Set `ALLOW_LEGACY_WEBHOOKS=true` and deploy the scheduler first so it can deliver existing alerts and read encrypted records.
-2. Deploy registration so new writes use ciphertext. Wait for the prior registration revision to finish serving.
-3. From `functions/`, use a temporary operator identity with Firestore read/write and key encrypt permission. Run the migration and then the count check. Both commands report counts only.
+Deploy the registration function, scheduler, and Hosting after configuring the key and service accounts. Re-register each existing channel with the same webhook URL. Registration replaces the plaintext field on the existing record, and the scheduler skips alerts until they have an encrypted credential.
 
-   ```sh
-   node migrate-webhooks.js PROJECT_ID KMS_KEY_RESOURCE --apply
-   node migrate-webhooks.js PROJECT_ID KMS_KEY_RESOURCE --check
-   ```
+If you create a replacement webhook URL, revoke the old one at Slack or Teams and delete its old registration from Firestore. Review retention of older backups and exports that may still contain plaintext URLs.
 
-   Rerun the migration if a concurrent write caused a conflict. Investigate invalid records before removing legacy support.
-4. After the count reaches zero, disable legacy reads and redeploy the scheduler. Remove the migration identity's temporary access. Review retention of older backups and exports that may contain plaintext webhook URLs.
-5. Verify delivery to a dedicated test channel. Confirm that registration writes ciphertext, the registration identity is denied decryption, and the scheduler can still send. Deploy Hosting after production registration uses encryption.
+Verify delivery to a dedicated test channel. Confirm that registration writes ciphertext, the registration identity is denied decryption, and the scheduler can still send.
 
 ### Run locally
 

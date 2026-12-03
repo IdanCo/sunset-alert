@@ -8,7 +8,7 @@ import { sunsetMessage } from './sunset-message.js';
 import { webhookPayload } from './webhook.js';
 import { createEmulatorWebhookCipher } from './webhook-credentials.js';
 
-test('overlapping workers deliver generated Slack copy and the Teams fallback once each', async () => {
+test('overlapping workers deliver encrypted Slack and Teams alerts once and skip plaintext alerts', async () => {
   const office = {
     name: 'Tel Aviv', latitude: 32.08, longitude: 34.78,
     timezone: 'Asia/Jerusalem', offsetMinutes: 15,
@@ -16,14 +16,16 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
   const next = nextSunset(office, new Date('2026-06-15T00:00:00Z'));
   const cipher = createEmulatorWebhookCipher('ab'.repeat(32));
   const slackWebhook = 'https://hooks.slack.com/services/T123/B123/TestToken';
+  const teamsWebhook = 'https://example123.45.environment.api.powerplatform.com/powerautomate/automations/direct/cu/20/workflows/00000000000000000000000000000000/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=FakeSignature_ForTest';
   const records = new Map([
     ['slack', {
       ...office, next, webhookCiphertext: await cipher.encrypt(slackWebhook, 'slack'),
     }],
     ['teams', {
       ...office, next, platform: 'teams',
-      webhook: 'https://example123.45.environment.api.powerplatform.com/powerautomate/automations/direct/cu/20/workflows/00000000000000000000000000000000/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=FakeSignature_ForTest',
+      webhookCiphertext: await cipher.encrypt(teamsWebhook, 'teams'),
     }],
+    ['plaintext', { ...office, next, webhook: slackWebhook }],
   ]);
   const now = new Date(next.fireAt);
   const rain = { cloud: 100, precipitation: 1, symbol: 'rain' };
@@ -85,7 +87,6 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
     forecast: async alert => alert.platform === 'teams' ? rain : conditions,
     generateCopy,
     decryptWebhook: cipher.decrypt,
-    allowLegacyWebhooks: true,
   };
   const beforeAlert = new Date(now.getTime() - 60_000);
   const slackPreview = await buildPreview(office, office.offsetMinutes, beforeAlert, options);
@@ -107,10 +108,14 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
     'Take a moment by the window before the day winds down.'));
   assert.equal(slack.body.text, slackPreview.message);
   const teams = calls.find(({ body }) => body.type === 'message');
+  assert.equal(teams.url, teamsWebhook);
   assert.deepEqual(teams.body, webhookPayload('teams', fallback));
+  assert.equal(teams.url, teamsWebhook);
   assert.deepEqual(teams.body, webhookPayload('teams', teamsPreview.message));
-  for (const record of records.values()) {
+  for (const [id, record] of records) {
     assert.ok(record.next.fireAt > now.getTime());
-    assert.deepEqual(record.lastDelivery, { at: now.getTime(), status: 'sent' });
+    assert.deepEqual(record.lastDelivery, {
+      at: now.getTime(), status: id === 'plaintext' ? 'skipped' : 'sent',
+    });
   }
 });

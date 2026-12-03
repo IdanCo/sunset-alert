@@ -48,11 +48,3 @@ export function createEmulatorWebhookCipher(hexKey) {
     },
   };
 }
-
-export async function resolveWebhook({ webhookCiphertext, webhook }, id, {
-  decrypt, allowLegacy = false,
-}) {
-  if (webhookCiphertext !== undefined) return decrypt(webhookCiphertext, id);
-  if (allowLegacy && typeof webhook === 'string') return webhook;
-  throw new Error('Encrypted webhook credential is missing.');
-}

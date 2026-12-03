@@ -9,7 +9,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { createSunsetCopy } from './create-sunset-copy.js';
 import { nextSunset } from './next-sunset.js';
 import { sendWebhook } from './webhook.js';
-import { createEmulatorWebhookCipher, createKmsWebhookCipher, resolveWebhook } from './webhook-credentials.js';
+import { createEmulatorWebhookCipher, createKmsWebhookCipher } from './webhook-credentials.js';
 import { registration } from './registration.js';
 import { buildSunsetMessage } from './build-sunset-message.js';
 import { createWeatherForecast } from './weather-forecast.js';
@@ -125,14 +125,12 @@ export async function deliverDue(now, send = fetch, database = db, options = mes
         claimed.next.fireAt + 120_000,
         claimed.next.sunsetAt + (claimed.offsetMinutes === 0 ? 60_000 : 0),
       );
-      if (now.getTime() < deadline) {
+      if (now.getTime() < deadline && claimed.webhookCiphertext) {
         status = 'failed';
         try {
           const { message } = await buildSunsetMessage(claimed, options);
-          const webhook = await resolveWebhook(claimed, ref.id, {
-            decrypt: options.decryptWebhook ?? ((value, id) => getWebhookCipher().decrypt(value, id)),
-            allowLegacy: options.allowLegacyWebhooks,
-          });
+          const decrypt = options.decryptWebhook ?? getWebhookCipher().decrypt;
+          const webhook = await decrypt(claimed.webhookCiphertext, ref.id);
           if (await sendWebhook({ platform: claimed.platform, webhook }, message, send)) status = 'sent';
         } catch {
           // Network errors may contain the webhook URL. Record the status only.
@@ -153,7 +151,5 @@ export async function deliverDue(now, send = fetch, database = db, options = mes
 export const scheduleAlerts = onSchedule({
   region, schedule: '* * * * *', maxInstances: 1, serviceAccount: deliveryAccount,
 }, async () => {
-  await deliverDue(new Date(), fetch, db, {
-    ...messageOptions(), allowLegacyWebhooks: process.env.ALLOW_LEGACY_WEBHOOKS === 'true',
-  });
+  await deliverDue(new Date());
 });

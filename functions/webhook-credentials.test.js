@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createEmulatorWebhookCipher, createKmsWebhookCipher, resolveWebhook } from './webhook-credentials.js';
+import { createEmulatorWebhookCipher, createKmsWebhookCipher } from './webhook-credentials.js';
 
 const webhook = 'https://hooks.slack.com/services/T123/B123/TestToken';
 const key = 'projects/test/locations/europe-west1/keyRings/alerts/cryptoKeys/webhooks';
@@ -32,14 +32,4 @@ test('an emulator credential cannot be moved to another alert', async () => {
   const stored = await cipher.encrypt(webhook, 'alert-a');
   assert.equal(await cipher.decrypt(stored, 'alert-a'), webhook);
   await assert.rejects(cipher.decrypt(stored, 'alert-b'));
-});
-
-test('delivery rejects plaintext by default and does not fall back after a decrypt failure', async () => {
-  const decrypt = async () => { throw new Error('key unavailable'); };
-  await assert.rejects(resolveWebhook({ webhook }, 'alert-a', { decrypt }), /missing/);
-  assert.equal(await resolveWebhook({ webhook }, 'alert-a', { decrypt, allowLegacy: true }), webhook);
-  await assert.rejects(
-    resolveWebhook({ webhook, webhookCiphertext: 'ciphertext' }, 'alert-a', { decrypt, allowLegacy: true }),
-    /key unavailable/,
-  );
 });
