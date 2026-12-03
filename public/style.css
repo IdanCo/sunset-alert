@@ -141,3 +141,5 @@ button:disabled { background: #71695d; cursor: wait; }
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
 }
+
+#sample-message { white-space: pre-line; }

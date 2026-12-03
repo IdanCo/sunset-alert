@@ -3,7 +3,7 @@
 const endpoint = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
 const userAgent = 'SunsetAlerts/1.0 https://github.com/IdanCo/sunset-alert';
 const hour = 3_600_000;
-const minCacheAge = 3 * hour;
+const minCacheAge = hour;
 const requestSpacing = 100;
 const maxQueueWait = 2_000;
 
@@ -66,7 +66,7 @@ export function weatherPhrase(forecast) {
 
 // The durable cache survives cold starts. In-flight coalescing prevents
 // duplicate requests for the same rounded location within this worker.
-export function createWeatherForecast({ request = fetch, readCache, writeCache, clock = Date.now, sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms)) }) {
+export function createWeatherForecast({ request = fetch, readCache, writeCache, reserveCache, clock = Date.now, sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms)) }) {
   const pending = new Map();
   let nextRequestAt = 0;
 
@@ -80,7 +80,14 @@ export function createWeatherForecast({ request = fetch, readCache, writeCache, 
       // Reserve the cache window before making the request, even if the HTTP
       // request fails or the instance stops before persisting its response.
       const checkedAt = clock();
-      await writeCache(key, { expiresAt: checkedAt + minCacheAge, samples: [], lastModified: null });
+      const reservation = { expiresAt: checkedAt + minCacheAge, samples: [], lastModified: null };
+      if (reserveCache) {
+        if (!await reserveCache(key, reservation, checkedAt)) {
+          return (await readCache(key))?.samples ?? [];
+        }
+      } else {
+        await writeCache(key, reservation);
+      }
       // Space actual request starts after the asynchronous cache reservation.
       const wait = Math.max(0, nextRequestAt - clock());
       if (wait > maxQueueWait) return [];
