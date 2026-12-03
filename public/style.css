@@ -31,10 +31,10 @@ body { margin: 0; }
 .symbols { position: absolute; height: 0; width: 0; overflow: hidden; }
 .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .masthead { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 23px; }
-.brand, .guide { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .brand { gap: 10px; font: 750 1.33rem/1 var(--display); letter-spacing: -.04em; }
-.guide { gap: 4px; font-size: .87rem; font-weight: 600; min-height: 32px; }
-.guide:hover { text-decoration: underline; text-underline-offset: .24em; }
+.guide { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; color: var(--clay); font-size: .81rem; font-weight: 600; min-height: 26px; text-decoration: underline; text-underline-offset: .18em; }
+.guide:hover { color: #742b16; }
 .guide .icon { width: 15px; height: 15px; }
 .hero {
   position: relative;
@@ -69,6 +69,7 @@ input:focus, select:focus { border-color: var(--clay); }
 .select-wrap .icon { right: 11px; width: 16px; }
 .hint, .private, .example { font-size: .81rem; color: var(--muted); }
 .hint { margin-top: 6px; }
+.platform-select { margin-bottom: 20px; }
 .settings, .coordinates { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin-top: 20px; }
 fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 15px; margin: 20px 0 0; }
 legend { font-weight: 650; font-size: .9rem; padding: 0 6px; }
@@ -89,11 +90,22 @@ button:disabled { background: #71695d; cursor: wait; }
 #result[data-state="error"] { color: #792b1a; background: #fce9dc; }
 .message-card { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #fff; color: #252323; }
 .channel { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: .95rem; }
-.slack-mark { width: 19px; height: 19px; }
+.channel-mark { width: 19px; height: 19px; }
 .message { display: flex; gap: 10px; padding: 23px 18px 25px; font-size: .91rem; overflow-wrap: anywhere; }
 .avatar { flex: none; display: grid; place-items: center; width: 38px; height: 38px; background: #ffebcb; border-radius: 9px; }
 .byline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 3px; }
 .byline strong { font-size: .99rem; }
+.sample-card-title { display: none; }
+.message-card[data-platform="teams"] .channel { background: #f1f0fb; color: #34346b; }
+.message-card[data-platform="teams"] .avatar { background: #eae9fa; }
+.message-card[data-platform="teams"] .byline { margin-bottom: 8px; }
+.message-card[data-platform="teams"] .sample-card-title {
+  display: block; font-weight: 700; padding: 12px 14px 0; border: 1px solid #d7d6e9;
+  border-bottom: 0; border-radius: 7px 7px 0 0;
+}
+.message-card[data-platform="teams"] .sample-card-title + p {
+  padding: 3px 14px 12px; border: 1px solid #d7d6e9; border-top: 0; border-radius: 0 0 7px 7px;
+}
 .app-tag { padding: 1px 4px; border-radius: 3px; font-size: .7rem; font-weight: 650; background: #f0eeee; color: #5c5555; }
 #sample-time { font-variant-numeric: tabular-nums; font-size: .75rem; color: #686461; }
 @media (max-width: 850px) {
@@ -105,7 +117,6 @@ button:disabled { background: #71695d; cursor: wait; }
   .masthead { padding-block: 15px; }
   .brand { font-size: 1.16rem; gap: 7px; }
   .brand img { width: 29px; }
-  .guide { font-size: .8rem; }
   .hero-copy { padding: 27px 24px clamp(125px, 23vw, 160px); }
   .hero::before { top: auto; height: clamp(122px, 23vw, 157px); background-position: right bottom; background-size: cover; mask-image: linear-gradient(to bottom, transparent, #000 28%); }
   .hero p { max-width: 27ch; font-size: .98rem; margin-top: 12px; }
