@@ -4,16 +4,19 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { createSunsetCopy } from './create-sunset-copy.js';
 import { nextSunset } from './next-sunset.js';
 import { sendWebhook } from './webhook.js';
 import { registration } from './registration.js';
 import { sunsetMessage } from './sunset-message.js';
-import { createWeatherForecast } from './weather-forecast.js';
+import { createWeatherForecast, weatherPhrase } from './weather-forecast.js';
 
-initializeApp();
+const app = initializeApp();
 const db = getFirestore();
 const alerts = db.collection('alerts');
 const region = 'europe-west1';
+const projectId = app.options.projectId ?? process.env.GCLOUD_PROJECT;
+const generateSunsetCopy = projectId ? createSunsetCopy(projectId) : null;
 const weatherCache = db.collection('weatherForecastCache');
 const weatherForecast = createWeatherForecast({
   readCache: async (key) => (await weatherCache.doc(key).get()).data(),
@@ -54,7 +57,10 @@ async function boundedForecast(forecast, alert) {
   }
 }
 
-export async function deliverDue(now, send = fetch, database = db, forecast = process.env.MET_NORWAY_FORECAST_ENABLED === 'true' ? weatherForecast : async () => null) {
+export async function deliverDue(now, send = fetch, database = db, {
+  forecast = process.env.MET_NORWAY_FORECAST_ENABLED === 'true' ? weatherForecast : null,
+  generateCopy = process.env.GEMINI_SUNSET_COPY_ENABLED === 'true' ? generateSunsetCopy : null,
+} = {}) {
   const due = await database.collection('alerts').where('next.fireAt', '<=', now.getTime()).orderBy('next.fireAt').limit(100).get();
   await Promise.all(due.docs.map(async ({ ref }) => {
     try {
@@ -76,8 +82,12 @@ export async function deliverDue(now, send = fetch, database = db, forecast = pr
       if (now.getTime() < deadline) {
         status = 'failed';
         try {
-          const conditions = await boundedForecast(forecast, claimed);
-          if (await sendWebhook(claimed, sunsetMessage(claimed, conditions), send)) status = 'sent';
+          const conditions = forecast ? await boundedForecast(forecast, claimed) : null;
+          const copy = await generateCopy?.({
+            localSunset: claimed.next.localTime,
+            forecast: weatherPhrase(conditions),
+          });
+          if (await sendWebhook(claimed, sunsetMessage(claimed, conditions, copy), send)) status = 'sent';
         } catch {
           // Network errors may contain the webhook URL. Record the status only.
         }
