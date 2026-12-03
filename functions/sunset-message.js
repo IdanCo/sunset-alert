@@ -1,4 +1,5 @@
 import SunCalc from 'suncalc';
+import { weatherPhrase } from './weather-forecast.js';
 
 const minute = 60_000;
 
@@ -34,16 +35,34 @@ export function sunsetContext({ latitude, longitude, timezone, next }) {
   return context;
 }
 
-export function sunsetMessage(alert) {
+export function sunsetMessage(alert, forecast = null) {
   const name = alert.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const { daylightMinutes, duskLocalTime } = sunsetContext(alert);
   const facts = [];
-  if (daylightMinutes !== undefined) {
-    facts.push('Daylight: about ' + Math.floor(daylightMinutes / 60) + 'h ' + daylightMinutes % 60 + 'm.');
+  let sunsetTime = alert.next.localTime;
+  // Ordinary daily alerts don't need a date; retain it across midnight.
+  try {
+    const calendar = new Intl.DateTimeFormat('en-GB', { timeZone: alert.timezone, dateStyle: 'medium' });
+    const sunset = new Date(alert.next.sunsetAt);
+    const fire = new Date(alert.next.fireAt);
+    if (calendar.format(sunset) === calendar.format(fire)) {
+      sunsetTime = new Intl.DateTimeFormat('en-GB', { timeZone: alert.timezone, timeStyle: 'short' }).format(sunset);
+    }
+  } catch {
+    // Stored localTime is authoritative if formatting fails.
   }
+  const base = '🌅 ' + name + ' — sunset at ' + sunsetTime + ' (local time).';
+  const phrase = weatherPhrase(forecast);
+  if (phrase) facts.push(phrase);
   if (duskLocalTime !== undefined) {
-    facts.push('Civil twilight ends around ' + duskLocalTime + ' (local time).');
+    const { dusk } = SunCalc.getTimes(new Date(alert.next.sunsetAt - 6 * 60 * minute), alert.latitude, alert.longitude);
+    const twilight = Math.round((dusk.getTime() - alert.next.sunsetAt) / minute);
+    if (twilight > 0) {
+      facts.push("You'll have about " + twilight + ' minutes of civil twilight after sunset (until around ' + duskLocalTime + ').');
+    }
+  } else if (daylightMinutes !== undefined) {
+    facts.push('Daylight today: about ' + Math.floor(daylightMinutes / 60) + 'h ' + daylightMinutes % 60 + 'm.');
   }
-  const base = 'Sunset in ' + name + ' at ' + alert.next.localTime + ' (local time).';
-  return facts.length ? base + '\n' + facts.join(' ') + '\nAstronomical estimates; not a weather forecast.' : base;
+  if (phrase) facts.push('Forecast phrasing based on MET Norway data (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/');
+  return [base, ...facts].join('\n');
 }

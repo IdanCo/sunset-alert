@@ -16,9 +16,8 @@ test('enriches an existing registration without changing the scheduled sunset or
   const nextBefore = { ...alert.next };
   assert.deepEqual(sunsetContext(alert), { daylightMinutes: 613, duskLocalTime: '17:04' });
   assert.equal(sunsetMessage(alert), [
-    'Sunset in Tel Aviv at 1 Dec 2026, 16:37 (local time).',
-    'Daylight: about 10h 13m. Civil twilight ends around 17:04 (local time).',
-    'Astronomical estimates; not a weather forecast.',
+    '🌅 Tel Aviv — sunset at 16:37 (local time).',
+    "You'll have about 27 minutes of civil twilight after sunset (until around 17:04).",
   ].join('\n'));
   assert.deepEqual(alert.next, nextBefore);
   assert.equal(alert.next.sunsetAt - alert.next.fireAt, 900_000);
@@ -30,7 +29,8 @@ test('describes the scheduled local day east of the date line', () => {
     offsetMinutes: 15,
   };
   const alert = scheduledAlert(auckland, '2026-12-01T12:00:00Z');
-  assert.match(sunsetMessage(alert), /2 Dec 2026, 20:26/);
+  assert.match(alert.next.localTime, /2 Dec 2026, 20:26/);
+  assert.match(sunsetMessage(alert), /20:26/);
   assert.deepEqual(sunsetContext(alert), { daylightMinutes: 869, duskLocalTime: '20:56' });
 });
 
@@ -56,15 +56,26 @@ test('omits civil twilight when the sun never reaches six degrees below the hori
   };
   const alert = scheduledAlert(tromso, '2026-05-10T12:00:00Z');
   assert.deepEqual(sunsetContext(alert), { daylightMinutes: 1231 });
-  assert.match(sunsetMessage(alert), /Daylight: about 20h 31m/);
-  assert.doesNotMatch(sunsetMessage(alert), /twilight ends/);
+  assert.match(sunsetMessage(alert), /Daylight today: about 20h 31m/);
+  assert.doesNotMatch(sunsetMessage(alert), /civil twilight/);
 });
 
 test('omits unavailable or mismatched estimates and preserves the original message', () => {
   const alert = scheduledAlert(telAviv, '2026-12-01T12:00:00Z');
   const missingCoordinates = { ...alert, latitude: undefined };
   assert.deepEqual(sunsetContext(missingCoordinates), {});
-  assert.equal(sunsetMessage(missingCoordinates), 'Sunset in Tel Aviv at 1 Dec 2026, 16:37 (local time).');
+  assert.equal(sunsetMessage(missingCoordinates), '🌅 Tel Aviv — sunset at 16:37 (local time).');
   assert.deepEqual(sunsetContext({ ...alert, next: { ...alert.next, sunsetAt: alert.next.sunsetAt + 3600_000 } }), {});
   assert.deepEqual(sunsetContext({ ...alert, timezone: 'invalid' }), { daylightMinutes: 613 });
+});
+
+test('uses forecast-informed wording and attribution only when weather is available', () => {
+  const alert = scheduledAlert(telAviv, '2026-12-03T12:00:00Z');
+  assert.equal(sunsetMessage(alert, { cloud: 50, precipitation: 0, symbol: 'partlycloudy_day' }), [
+    '🌅 Tel Aviv — sunset at 16:37 (local time).',
+    'Partly cloudy skies are forecast — there may be a colorful sunset.',
+    "You'll have about 27 minutes of civil twilight after sunset (until around 17:04).",
+    'Forecast phrasing based on MET Norway data (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/',
+  ].join('\n'));
+  assert.doesNotMatch(sunsetMessage(alert), /forecast|MET Norway/i);
 });
