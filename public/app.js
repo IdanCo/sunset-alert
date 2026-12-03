@@ -1,19 +1,12 @@
-const offices = {
-  'tel-aviv': { name: 'Tel Aviv', latitude: 32.08, longitude: 34.78, timezone: 'Asia/Jerusalem' },
-  london: { name: 'London', latitude: 51.51, longitude: -0.12, timezone: 'Europe/London' },
-  'new-york': { name: 'New York', latitude: 40.71, longitude: -74.01, timezone: 'America/New_York' },
-  'san-francisco': { name: 'San Francisco', latitude: 37.77, longitude: -122.42, timezone: 'America/Los_Angeles' },
-  sydney: { name: 'Sydney', latitude: -33.87, longitude: 151.21, timezone: 'Australia/Sydney' },
-};
+import { officeLocation } from './office-location.js';
+
 const form = document.querySelector('form');
-const city = document.querySelector('#city');
 const platform = form.elements.platform;
 const webhook = form.elements.webhook;
 const setupGuide = document.querySelector('#setup-guide');
 const sampleCard = document.querySelector('.message-card');
-const custom = document.querySelector('#custom');
 const result = document.querySelector('#result');
-const submit = form.querySelector('button');
+const submit = form.querySelector('[type=submit]');
 
 const sampleCity = document.querySelector('#sample-city');
 const sampleTime = document.querySelector('#sample-time');
@@ -41,17 +34,16 @@ function updatePlatform() {
   document.querySelector('#sample-app-tag').textContent = teams ? 'BOT' : 'APP';
 }
 
+const locationPicker = officeLocation(form, updatePreview);
+
 function updatePreview() {
   updatePlatform();
-  custom.hidden = city.value !== 'custom';
-  custom.disabled = custom.hidden;
-  sampleCity.textContent = offices[city.value]?.name || form.elements.namedItem('name').value.trim() || 'your office';
+  sampleCity.textContent = locationPicker.name();
   const fireTime = Date.UTC(2026, 5, 15, 18, 30) - offset.valueAsNumber * 60_000;
   sampleTime.textContent = offset.validity.valid ? exampleClock.format(fireTime) : '';
 }
 
 platform.addEventListener('change', updatePlatform);
-city.addEventListener('change', updatePreview);
 offset.addEventListener('input', updatePreview);
 form.elements.namedItem('name').addEventListener('input', updatePreview);
 window.addEventListener('pageshow', updatePreview);
@@ -60,12 +52,8 @@ updatePreview();
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(form);
-  const office = offices[city.value] ?? {
-    name: data.get('name'),
-    latitude: Number(data.get('latitude')),
-    longitude: Number(data.get('longitude')),
-    timezone: data.get('timezone').trim(),
-  };
+  const office = locationPicker.value(data);
+  if (!office) return;
   submit.disabled = true;
   submit.firstChild.textContent = 'Registering… ';
   result.dataset.state = '';
