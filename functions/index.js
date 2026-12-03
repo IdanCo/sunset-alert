@@ -5,6 +5,7 @@ import { logger } from 'firebase-functions';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { nextSunset } from './next-sunset.js';
+import { sunsetMessage } from './sunset-message.js';
 
 initializeApp();
 const db = getFirestore();
@@ -70,12 +71,11 @@ export async function deliverDue(now, send = fetch) {
       if (now.getTime() < deadline) {
         status = 'failed';
         try {
-          const safeName = claimed.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
           const response = await send(claimed.webhook, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-              text: `Sunset in ${safeName} at ${claimed.next.localTime} (local time).`,
+              text: sunsetMessage(claimed),
               mrkdwn: false,
               unfurl_links: false,
               unfurl_media: false,
