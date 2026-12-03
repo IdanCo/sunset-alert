@@ -60,7 +60,7 @@
           <div class="settings">
             <div><label for="city">Office location</label>
               <div class="select-wrap"><select id="city">
-                <option value="tel-aviv">Tel Aviv</option><option value="london">London</option>
+                <option value="auto">Detect my location</option><option value="tel-aviv">Tel Aviv</option><option value="london">London</option>
                 <option value="new-york">New York</option><option value="san-francisco">San Francisco</option>
                 <option value="sydney">Sydney</option><option value="custom">Enter coordinates</option>
               </select><svg class="icon"><use href="#chevron"/></svg></div>
@@ -90,18 +90,19 @@
           <div class="channel"><svg class="channel-mark" aria-hidden="true"><use id="sample-platform-icon" href="#slack"/></svg><span id="sample-channel"># your-channel</span></div>
           <div class="message">
             <div class="avatar"><img src="/assets/sunset.svg" alt="" width="28" height="24"></div>
-            <div><div class="byline"><strong id="sample-sender">Sunset Alerts</strong><span class="app-tag" id="sample-app-tag">APP</span><span id="sample-time">6:15 PM</span></div>
-              <div class="sample-card-title">Sunset Alerts</div><p>🌅 <span id="sample-city">Tel Aviv</span> — sunset at 18:30 (local time).<br>Partly cloudy skies are forecast — there may be a colorful sunset.<br>You’ll have about 30 minutes of civil twilight after sunset (until around 19:00).<br>Forecast phrasing based on MET Norway data (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
+            <div><div class="byline"><strong id="sample-sender">Sunset Alerts</strong><span class="app-tag" id="sample-app-tag">APP</span><span id="sample-time"></span></div>
+              <div class="sample-card-title">Sunset Alerts</div><p id="sample-message" aria-live="polite">Loading your sunset forecast…</p>
             </div>
           </div>
         </div>
-        <p class="example"><svg class="icon"><use href="#clock"/></svg>Illustrative example with a 6:30 PM sunset and sample weather; not a live forecast.</p>
+        <p class="example"><svg class="icon"><use href="#clock"/></svg><span id="preview-status" role="status">Finding your approximate location…</span></p>
       </aside>
     </div>
   </main>
   <footer class="credits frame">
     <span>Made by <a href="https://idancohen.com">Idan Cohen</a></span>
     <span>Weather data: <a href="https://www.met.no/en">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+    <span>Includes GeoLite2 data created by <a href="https://www.maxmind.com">MaxMind</a>.</span>
   </footer>
 </body>
 </html>

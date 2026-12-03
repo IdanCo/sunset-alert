@@ -15,12 +15,24 @@ const custom = document.querySelector('#custom');
 const result = document.querySelector('#result');
 const submit = form.querySelector('button');
 
-const sampleCity = document.querySelector('#sample-city');
+const sampleMessage = document.querySelector('#sample-message');
+const previewStatus = document.querySelector('#preview-status');
 const sampleTime = document.querySelector('#sample-time');
 const offset = form.elements.offsetMinutes;
-const exampleClock = new Intl.DateTimeFormat('en-US', {
-  hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
-});
+let detectedOffice = null;
+let previewRequest;
+let previewTimer;
+let generation = 0;
+const autoOption = city.querySelector('[value="auto"]');
+
+function selectedOffice() {
+  if (city.value === 'auto') return detectedOffice;
+  if (city.value !== 'custom') return offices[city.value];
+  const { name, latitude, longitude, timezone } = form.elements;
+  if (![name, latitude, longitude, timezone].every(field => field.validity.valid)) return null;
+  return { name: name.value.trim(), latitude: latitude.valueAsNumber,
+    longitude: longitude.valueAsNumber, timezone: timezone.value.trim() };
+}
 
 function updatePlatform() {
   const teams = platform.value === 'teams';
@@ -41,31 +53,103 @@ function updatePlatform() {
   document.querySelector('#sample-app-tag').textContent = teams ? 'BOT' : 'APP';
 }
 
+function renderPreview(payload) {
+  const { office, next, message, hasForecast, locationSource } = payload;
+  if (city.value === 'auto') {
+    detectedOffice = office;
+    autoOption.textContent = office.name + (locationSource === 'ip' ? ' (approximate)' : ' (default)');
+  }
+  const locationNote = city.value === 'auto'
+    ? (locationSource === 'ip' ? 'Approximate IP location. ' : 'IP location unavailable; using Tel Aviv. ') : '';
+  sampleTime.textContent = next ? new Intl.DateTimeFormat('en-US', {
+    timeZone: office.timezone, hour: 'numeric', minute: '2-digit',
+  }).format(next.fireAt) : '';
+  sampleMessage.textContent = message ?? 'No upcoming sunset was found for this location.';
+  if (hasForecast) {
+    // Link the shared formatter's plain-text license URL without injecting HTML.
+    const license = 'https://creativecommons.org/licenses/by/4.0/';
+    const suffix = '(CC BY 4.0): ' + license;
+    if (message.endsWith(suffix)) {
+      sampleMessage.textContent = message.slice(0, -suffix.length) + '(';
+      const link = document.createElement('a');
+      link.href = license;
+      link.textContent = 'CC BY 4.0';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      sampleMessage.append(link, ').');
+    }
+  }
+  const date = next ? new Intl.DateTimeFormat('en-GB', {
+    timeZone: office.timezone, dateStyle: 'medium',
+  }).format(next.sunsetAt) : '';
+  previewStatus.textContent = locationNote + (next
+    ? (hasForecast ? 'Forecast for ' + date + ' · Weather cached for at least 1 hour.'
+      : 'Sunset on ' + date + ' · Weather forecast unavailable.')
+    : 'No upcoming sunset available.');
+}
+
+async function fetchPreview(version) {
+  const office = selectedOffice();
+  if (city.value !== 'auto' && !office) {
+    previewStatus.textContent = 'Enter valid office coordinates and a time zone to preview.';
+    sampleMessage.textContent = 'Choose your office location.';
+    return;
+  }
+  if (!offset.validity.valid) {
+    previewStatus.textContent = 'Enter a lead time from 0 to 120 minutes.';
+    sampleMessage.textContent = 'Choose your reminder time.';
+    return;
+  }
+  const params = new URLSearchParams(city.value === 'auto' ? {} : office);
+  params.set('offset', offset.value);
+  previewRequest = new AbortController();
+  const controller = previewRequest;
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch('/api/preview?' + params, { signal: controller.signal });
+    if (!response.ok) throw new Error('Preview unavailable');
+    const payload = await response.json();
+    if (version === generation) renderPreview(payload);
+  } catch {
+    if (version !== generation) return;
+    sampleMessage.textContent = 'Sunset preview is temporarily unavailable.';
+    previewStatus.textContent = 'Choose or change your office location to try again.';
+    if (city.value === 'auto' && !detectedOffice) autoOption.textContent = 'Detect my location (unavailable)';
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function updatePreview() {
-  updatePlatform();
   custom.hidden = city.value !== 'custom';
   custom.disabled = custom.hidden;
-  sampleCity.textContent = offices[city.value]?.name || form.elements.namedItem('name').value.trim() || 'your office';
-  const fireTime = Date.UTC(2026, 5, 15, 18, 30) - offset.valueAsNumber * 60_000;
-  sampleTime.textContent = offset.validity.valid ? exampleClock.format(fireTime) : '';
+  clearTimeout(previewTimer);
+  previewRequest?.abort();
+  const version = ++generation;
+  sampleTime.textContent = '';
+  sampleMessage.textContent = 'Loading your sunset forecast…';
+  previewStatus.textContent = city.value === 'auto' ? 'Finding your approximate location…' : 'Updating the forecast…';
+  previewTimer = setTimeout(() => fetchPreview(version), 250);
 }
 
 platform.addEventListener('change', updatePlatform);
 city.addEventListener('change', updatePreview);
 offset.addEventListener('input', updatePreview);
-form.elements.namedItem('name').addEventListener('input', updatePreview);
+custom.addEventListener('input', updatePreview);
 window.addEventListener('pageshow', updatePreview);
+setInterval(updatePreview, 60 * 60_000);
+updatePlatform();
 updatePreview();
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(form);
-  const office = offices[city.value] ?? {
-    name: data.get('name'),
-    latitude: Number(data.get('latitude')),
-    longitude: Number(data.get('longitude')),
-    timezone: data.get('timezone').trim(),
-  };
+  const office = selectedOffice();
+  if (!office) {
+    result.dataset.state = 'error';
+    result.textContent = 'Please select an office location or wait for location detection.';
+    return;
+  }
   submit.disabled = true;
   submit.firstChild.textContent = 'Registering… ';
   result.dataset.state = '';
