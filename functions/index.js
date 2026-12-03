@@ -4,14 +4,24 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { createSunsetCopy } from './create-sunset-copy.js';
 import { nextSunset } from './next-sunset.js';
 import { sendWebhook } from './webhook.js';
 import { registration } from './registration.js';
+import { sunsetMessage } from './sunset-message.js';
+import { createWeatherForecast, weatherPhrase } from './weather-forecast.js';
 
-initializeApp();
+const app = initializeApp();
 const db = getFirestore();
 const alerts = db.collection('alerts');
 const region = 'europe-west1';
+const projectId = app.options.projectId ?? process.env.GCLOUD_PROJECT;
+const generateSunsetCopy = projectId ? createSunsetCopy(projectId) : null;
+const weatherCache = db.collection('weatherForecastCache');
+const weatherForecast = createWeatherForecast({
+  readCache: async (key) => (await weatherCache.doc(key).get()).data(),
+  writeCache: async (key, value) => weatherCache.doc(key).set(value),
+});
 
 export const register = onRequest({ region, maxInstances: 2 }, async (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -33,7 +43,24 @@ export const register = onRequest({ region, maxInstances: 2 }, async (req, res) 
   }
 });
 
-export async function deliverDue(now, send = fetch, database = db) {
+async function boundedForecast(forecast, alert) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(() => forecast(alert)),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 4_000); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function deliverDue(now, send = fetch, database = db, {
+  forecast = process.env.MET_NORWAY_FORECAST_ENABLED === 'true' ? weatherForecast : null,
+  generateCopy = process.env.GEMINI_SUNSET_COPY_ENABLED === 'true' ? generateSunsetCopy : null,
+} = {}) {
   const due = await database.collection('alerts').where('next.fireAt', '<=', now.getTime()).orderBy('next.fireAt').limit(100).get();
   await Promise.all(due.docs.map(async ({ ref }) => {
     try {
@@ -55,8 +82,12 @@ export async function deliverDue(now, send = fetch, database = db) {
       if (now.getTime() < deadline) {
         status = 'failed';
         try {
-          const text = `Sunset in ${claimed.name} at ${claimed.next.localTime} (local time).`;
-          if (await sendWebhook(claimed, text, send)) status = 'sent';
+          const conditions = forecast ? await boundedForecast(forecast, claimed) : null;
+          const copy = await generateCopy?.({
+            localSunset: claimed.next.localTime,
+            forecast: weatherPhrase(conditions),
+          });
+          if (await sendWebhook(claimed, sunsetMessage(claimed, conditions, copy), send)) status = 'sent';
         } catch {
           // Network errors may contain the webhook URL. Record the status only.
         }

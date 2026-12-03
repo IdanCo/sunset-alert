@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSunset } from './next-sunset.js';
+import { createSunsetCopy } from './create-sunset-copy.js';
 import { deliverDue } from './index.js';
+import { nextSunset } from './next-sunset.js';
+import { sunsetMessage } from './sunset-message.js';
+import { webhookPayload } from './webhook.js';
 
-test('overlapping workers claim each Slack or Teams alert only once', async () => {
+test('overlapping workers deliver generated Slack copy and the Teams fallback once each', async () => {
   const office = {
     name: 'Tel Aviv', latitude: 32.08, longitude: 34.78,
     timezone: 'Asia/Jerusalem', offsetMinutes: 15,
@@ -19,6 +22,8 @@ test('overlapping workers claim each Slack or Teams alert only once', async () =
     }],
   ]);
   const now = new Date(next.fireAt);
+  const rain = { cloud: 100, precipitation: 1, symbol: 'rain' };
+  const fallback = sunsetMessage(records.get('teams'), rain);
   // Model Firestore's serializable transactions; each worker sees a potentially
   // stale due query, but transaction reads see the preceding committed state.
   let tail = Promise.resolve();
@@ -55,10 +60,36 @@ test('overlapping workers claim each Slack or Teams alert only once', async () =
     calls.push({ url, body: JSON.parse(options.body) });
     return { ok: true };
   };
-  await Promise.all([deliverDue(now, send, database), deliverDue(now, send, database)]);
+  const requests = [];
+  const conditions = { cloud: 50, precipitation: 0, symbol: 'partlycloudy_day' };
+  const generateCopy = createSunsetCopy('test-project', {
+    credential: { getAccessToken: async () => ({ access_token: 'test-token' }) },
+    async request(url, options) {
+      const body = JSON.parse(options.body);
+      const facts = JSON.parse(body.contents[0].parts[0].text);
+      requests.push(facts);
+      if (facts.forecast.startsWith('Rain')) throw new Error('Gemini unavailable');
+      return Response.json({
+        candidates: [{
+          finishReason: 'STOP',
+          content: { parts: [{ text: 'Take a moment by the window before the day winds down.' }] },
+        }],
+      });
+    },
+  });
+  const options = { forecast: async alert => alert.platform === 'teams' ? rain : conditions, generateCopy };
+  await Promise.all([deliverDue(now, send, database, options), deliverDue(now, send, database, options)]);
+  assert.equal(requests.length, 2);
+  for (const facts of requests) {
+    assert.deepEqual(Object.keys(facts), ['localSunset', 'forecast']);
+    assert.equal(facts.localSunset, next.localTime);
+  }
   assert.equal(calls.length, 2);
-  assert.equal(calls.filter(({ body }) => body.type === 'message').length, 1);
-  assert.equal(calls.filter(({ body }) => body.mrkdwn === false).length, 1);
+  const slack = calls.find(({ body }) => body.mrkdwn === false);
+  assert.equal(slack.body.text, sunsetMessage({ ...office, next }, conditions,
+    'Take a moment by the window before the day winds down.'));
+  const teams = calls.find(({ body }) => body.type === 'message');
+  assert.deepEqual(teams.body, webhookPayload('teams', fallback));
   for (const record of records.values()) {
     assert.ok(record.next.fireAt > now.getTime());
     assert.deepEqual(record.lastDelivery, { at: now.getTime(), status: 'sent' });
