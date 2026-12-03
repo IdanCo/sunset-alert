@@ -31,10 +31,10 @@ body { margin: 0; }
 .symbols { position: absolute; height: 0; width: 0; overflow: hidden; }
 .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .masthead { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 23px; }
-.brand, .guide { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .brand { gap: 10px; font: 750 1.33rem/1 var(--display); letter-spacing: -.04em; }
-.guide { gap: 4px; font-size: .87rem; font-weight: 600; min-height: 32px; }
-.guide:hover { text-decoration: underline; text-underline-offset: .24em; }
+.guide { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; color: var(--clay); font-size: .81rem; font-weight: 600; min-height: 26px; text-decoration: underline; text-underline-offset: .18em; }
+.guide:hover { color: #742b16; }
 .guide .icon { width: 15px; height: 15px; }
 .hero {
   position: relative;
@@ -117,7 +117,6 @@ button:disabled { background: #71695d; cursor: wait; }
   .masthead { padding-block: 15px; }
   .brand { font-size: 1.16rem; gap: 7px; }
   .brand img { width: 29px; }
-  .guide { font-size: .8rem; }
   .hero-copy { padding: 27px 24px clamp(125px, 23vw, 160px); }
   .hero::before { top: auto; height: clamp(122px, 23vw, 157px); background-position: right bottom; background-size: cover; mask-image: linear-gradient(to bottom, transparent, #000 28%); }
   .hero p { max-width: 27ch; font-size: .98rem; margin-top: 12px; }

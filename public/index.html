@@ -29,7 +29,6 @@
   </svg>
   <header class="masthead frame">
     <a class="brand" href="/"><img src="/assets/sunset.svg" width="35" height="30" alt="">Sunset Alerts</a>
-    <a class="guide" id="setup-guide" href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer"><span id="setup-guide-title">Slack setup guide</span> <svg class="icon"><use href="#external"/></svg></a>
   </header>
   <main class="frame">
     <section class="hero" aria-labelledby="headline">
@@ -57,6 +56,7 @@
             <input id="webhook" name="webhook" type="password" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-hint">
           </div>
           <p class="hint" id="webhook-hint">Use the incoming webhook for the channel you want to notify.</p>
+          <a class="guide" id="setup-guide" href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer"><span id="setup-guide-title">Slack setup guide</span> <svg class="icon"><use href="#external"/></svg></a>
           <div class="settings">
             <div><label for="city">Office location</label>
               <div class="select-wrap"><select id="city">
