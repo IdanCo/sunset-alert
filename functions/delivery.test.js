@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createSunsetCopy } from './create-sunset-copy.js';
 import { deliverDue } from './index.js';
 import { nextSunset } from './next-sunset.js';
+import { buildPreview } from './preview.js';
 import { sunsetMessage } from './sunset-message.js';
 import { webhookPayload } from './webhook.js';
 
@@ -78,8 +79,15 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
     },
   });
   const options = { forecast: async alert => alert.platform === 'teams' ? rain : conditions, generateCopy };
+  const beforeAlert = new Date(now.getTime() - 60_000);
+  const slackPreview = await buildPreview(office, office.offsetMinutes, beforeAlert, options);
+  const teamsPreview = await buildPreview(office, office.offsetMinutes, beforeAlert, {
+    ...options, forecast: async () => rain,
+  });
+  assert.equal(slackPreview.hasForecast, true);
+  assert.equal(teamsPreview.hasForecast, true);
   await Promise.all([deliverDue(now, send, database, options), deliverDue(now, send, database, options)]);
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 4);
   for (const facts of requests) {
     assert.deepEqual(Object.keys(facts), ['localSunset', 'forecast']);
     assert.equal(facts.localSunset, next.localTime);
@@ -88,8 +96,10 @@ test('overlapping workers deliver generated Slack copy and the Teams fallback on
   const slack = calls.find(({ body }) => body.mrkdwn === false);
   assert.equal(slack.body.text, sunsetMessage({ ...office, next }, conditions,
     'Take a moment by the window before the day winds down.'));
+  assert.equal(slack.body.text, slackPreview.message);
   const teams = calls.find(({ body }) => body.type === 'message');
   assert.deepEqual(teams.body, webhookPayload('teams', fallback));
+  assert.deepEqual(teams.body, webhookPayload('teams', teamsPreview.message));
   for (const record of records.values()) {
     assert.ok(record.next.fireAt > now.getTime());
     assert.deepEqual(record.lastDelivery, { at: now.getTime(), status: 'sent' });

@@ -114,3 +114,39 @@ test('respects Retry-After on a throttled forecast response', async () => {
   await get(alert);
   assert.equal(calls, 2);
 });
+
+test('one-hour cache is shared per rounded location and refreshes on expiry', async () => {
+  let calls = 0;
+  const { get, advance } = fixture(async () => { calls++; return Response.json(entries); });
+  await get(alert);
+  await get({ ...alert, latitude: 32.089, longitude: 34.789 });
+  advance(3_599_999);
+  await get(alert);
+  assert.equal(calls, 1);
+  await get({ ...alert, latitude: 51.51, longitude: -0.12 });
+  assert.equal(calls, 2);
+  advance(1);
+  await get(alert);
+  assert.equal(calls, 3);
+});
+
+test('separate workers share a transactional reservation before calling MET Norway', async () => {
+  const cache = new Map();
+  let calls = 0;
+  const options = {
+    request: async () => { calls++; return Response.json(entries); },
+    readCache: async key => cache.get(key),
+    writeCache: async (key, value) => cache.set(key, value),
+    reserveCache: async (key, value, now) => {
+      if (cache.get(key)?.expiresAt > now) return false;
+      cache.set(key, value);
+      return true;
+    },
+    clock: () => Date.parse('2026-12-03T13:00:00Z'),
+  };
+  const first = createWeatherForecast(options);
+  const second = createWeatherForecast(options);
+  await Promise.all([first(alert), second(alert)]);
+  assert.deepEqual(await second(alert), forecast);
+  assert.equal(calls, 1);
+});

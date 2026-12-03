@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { buildPreview, defaultOffice, officeFromIp, previewOffice } from './preview.js';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
@@ -8,8 +9,8 @@ import { createSunsetCopy } from './create-sunset-copy.js';
 import { nextSunset } from './next-sunset.js';
 import { sendWebhook } from './webhook.js';
 import { registration } from './registration.js';
-import { sunsetMessage } from './sunset-message.js';
-import { createWeatherForecast, weatherPhrase } from './weather-forecast.js';
+import { buildSunsetMessage } from './build-sunset-message.js';
+import { createWeatherForecast } from './weather-forecast.js';
 
 const app = initializeApp();
 const db = getFirestore();
@@ -21,6 +22,55 @@ const weatherCache = db.collection('weatherForecastCache');
 const weatherForecast = createWeatherForecast({
   readCache: async (key) => (await weatherCache.doc(key).get()).data(),
   writeCache: async (key, value) => weatherCache.doc(key).set(value),
+  reserveCache: async (key, value, now) => db.runTransaction(async tx => {
+    const ref = weatherCache.doc(key);
+    const old = (await tx.get(ref)).data();
+    if (old?.expiresAt > now) return false;
+    tx.set(ref, value);
+    return true;
+  }),
+});
+
+function messageOptions() {
+  return {
+    forecast: process.env.MET_NORWAY_FORECAST_ENABLED === 'true' ? weatherForecast : null,
+    generateCopy: process.env.GEMINI_SUNSET_COPY_ENABLED === 'true' ? generateSunsetCopy : null,
+  };
+}
+
+async function detectOffice(ip) {
+  try {
+    const { default: geoip } = await import('geoip-lite');
+    return officeFromIp(ip, address => geoip.lookup(address));
+  } catch {
+    // Geolocation is optional when the database is unavailable.
+    return null;
+  }
+}
+
+export const officeSuggestion = onRequest({ region, maxInstances: 2, memory: '512MiB' }, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET') return res.set('Allow', 'GET').status(405).end();
+  const office = await detectOffice(req.ip);
+  return office ? res.json({ office }) : res.status(204).end();
+});
+
+export const preview = onRequest({ region, maxInstances: 1, memory: '512MiB' }, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET') return res.set('Allow', 'GET').status(405).end();
+  const { name, latitude, longitude, timezone, offset = '15' } = req.query;
+  if (typeof offset !== 'string' || !/^\d{1,3}$/.test(offset) || Number(offset) > 120) {
+    return res.status(400).json({ error: 'Invalid lead time.' });
+  }
+  const automatic = [name, latitude, longitude, timezone].every(value => value === undefined);
+  const detected = automatic && req.query.example !== '1' ? await detectOffice(req.ip) : null;
+  const office = automatic ? detected ?? defaultOffice : previewOffice({
+    name, latitude: typeof latitude === 'string' && latitude.trim() ? Number(latitude) : NaN,
+    longitude: typeof longitude === 'string' && longitude.trim() ? Number(longitude) : NaN, timezone,
+  });
+  if (!office) return res.status(400).json({ error: 'Invalid location.' });
+  const result = await buildPreview(office, Number(offset), new Date(), messageOptions());
+  return res.json({ ...result, locationSource: automatic ? detected ? 'ip' : 'fallback' : 'selected' });
 });
 
 export const register = onRequest({ region, maxInstances: 2 }, async (req, res) => {
@@ -43,24 +93,7 @@ export const register = onRequest({ region, maxInstances: 2 }, async (req, res) 
   }
 });
 
-async function boundedForecast(forecast, alert) {
-  let timer;
-  try {
-    return await Promise.race([
-      Promise.resolve().then(() => forecast(alert)),
-      new Promise(resolve => { timer = setTimeout(() => resolve(null), 4_000); }),
-    ]);
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export async function deliverDue(now, send = fetch, database = db, {
-  forecast = process.env.MET_NORWAY_FORECAST_ENABLED === 'true' ? weatherForecast : null,
-  generateCopy = process.env.GEMINI_SUNSET_COPY_ENABLED === 'true' ? generateSunsetCopy : null,
-} = {}) {
+export async function deliverDue(now, send = fetch, database = db, options = messageOptions()) {
   const due = await database.collection('alerts').where('next.fireAt', '<=', now.getTime()).orderBy('next.fireAt').limit(100).get();
   await Promise.all(due.docs.map(async ({ ref }) => {
     try {
@@ -82,12 +115,8 @@ export async function deliverDue(now, send = fetch, database = db, {
       if (now.getTime() < deadline) {
         status = 'failed';
         try {
-          const conditions = forecast ? await boundedForecast(forecast, claimed) : null;
-          const copy = await generateCopy?.({
-            localSunset: claimed.next.localTime,
-            forecast: weatherPhrase(conditions),
-          });
-          if (await sendWebhook(claimed, sunsetMessage(claimed, conditions, copy), send)) status = 'sent';
+          const { message } = await buildSunsetMessage(claimed, options);
+          if (await sendWebhook(claimed, message, send)) status = 'sent';
         } catch {
           // Network errors may contain the webhook URL. Record the status only.
         }

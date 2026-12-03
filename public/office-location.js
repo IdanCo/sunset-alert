@@ -7,23 +7,9 @@ function normalize(text) {
 }
 
 async function suggestedOffice() {
-  const response = await fetch('https://get.geojs.io/v1/ip/geo.json', {
-    credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(3000),
-  });
-  if (!response.ok) return null;
-
-  const { city, region, country, latitude, longitude, timezone, accuracy } = await response.json();
-  const name = typeof city === 'string' ? city.trim() : '';
-  if (!name || name.length > 80 || !latitude?.trim() || !longitude?.trim() ||
-      !(Math.abs(Number(latitude)) <= 90 && Math.abs(Number(longitude)) <= 180) ||
-      !timezone || typeof accuracy !== 'number' || accuracy > 100) return null;
-
-  // Ignore suggestions with a missing or unsupported time zone.
-  Intl.DateTimeFormat('en', { timeZone: timezone });
-  return {
-    office: { name, latitude: Number(latitude), longitude: Number(longitude), timezone },
-    label: [...new Set([name, region, country].filter(Boolean))].join(', '),
-  };
+  const response = await fetch('/api/office-suggestion', { signal: AbortSignal.timeout(5000) });
+  if (response.status !== 200) return null;
+  return (await response.json()).office ?? null;
 }
 
 export function officeLocation(form, onChange) {
@@ -224,29 +210,37 @@ export function officeLocation(form, onChange) {
     }, { timeout: 8000 });
   });
 
-  suggestedOffice().then(estimate => {
-    if (!estimate || selected || !custom.hidden || city.value || locationRequest) return;
-    useSuggestion.textContent = `Use ${estimate.label}`;
+  suggestedOffice().then(office => {
+    if (!office || selected || !custom.hidden || city.value || locationRequest) return;
+    useSuggestion.textContent = `Use ${office.name}`;
     useSuggestion.addEventListener('click', () => {
-      selectOffice(estimate.office, estimate.label);
+      selectOffice(office, office.name);
       city.focus();
     });
     suggestion.hidden = false;
   }).catch(() => {});
 
+  const { latitude, longitude, timezone } = form.elements;
+  function office() {
+    if (selected) return selected;
+    if (custom.hidden || ![officeName, latitude, longitude, timezone].every(input => input.validity.valid)) return null;
+    return {
+      name: officeName.value.trim(),
+      latitude: latitude.valueAsNumber,
+      longitude: longitude.valueAsNumber,
+      timezone: timezone.value.trim(),
+    };
+  }
+
   return {
-    name: () => selected?.name || (!custom.hidden && officeName.value.trim()) || 'Your office',
-    value: (data) => {
-      if (selected) return selected;
-      if (!custom.hidden) return {
-        name: data.get('name'),
-        latitude: Number(data.get('latitude')),
-        longitude: Number(data.get('longitude')),
-        timezone: data.get('timezone').trim(),
-      };
-      city.setCustomValidity('Choose a city from the list, use Find me, or enter coordinates.');
-      city.reportValidity();
-      return null;
+    office,
+    value() {
+      const location = office();
+      if (!location && custom.hidden) {
+        city.setCustomValidity('Choose a city from the list, use Find me, or enter coordinates.');
+        city.reportValidity();
+      }
+      return location;
     },
   };
 }
