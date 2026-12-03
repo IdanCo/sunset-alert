@@ -41,9 +41,9 @@ body { margin: 0; }
   isolation: isolate;
   overflow: hidden;
   border-radius: 14px;
-  background: #ffc47b;
+  background: #f8d5a0;
 }
-.hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("/assets/coast-at-sunset.webp") center / cover no-repeat; }
+.hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #f8d5a0 0%, #f8d5a0ed 29%, #f8d5a000 62%), url("/assets/tel-aviv-at-sunset.webp") center / cover no-repeat; }
 .hero-copy { padding: clamp(28px, 3vw, 46px) 4.5% clamp(46px, 4.6vw, 68px); }
 h1, h2, p { margin: 0; }
 h1 { font: 750 clamp(4rem, 6vw, 5.6rem)/.9 var(--display); letter-spacing: -.04em; color: #3e2c1e; }
@@ -116,6 +116,7 @@ button:disabled { background: #71695d; cursor: wait; }
 .credits a { color: inherit; text-underline-offset: .2em; }
 .credits a:hover { color: var(--clay); }
 @media (max-width: 850px) {
+  .hero::before { background-image: linear-gradient(90deg, #f8d5a0 0%, #f8d5a0f2 45%, #f8d5a000 73%), url("/assets/tel-aviv-at-sunset.webp"); }
   .workbench { padding-inline: 0; gap: 30px; }
   .settings { grid-template-columns: 1fr 1fr; }
 }
@@ -125,7 +126,7 @@ button:disabled { background: #71695d; cursor: wait; }
   .brand { font-size: 1.16rem; gap: 7px; }
   .brand img { width: 29px; }
   .hero-copy { padding: 27px 24px clamp(125px, 23vw, 160px); }
-  .hero::before { top: auto; height: clamp(122px, 23vw, 157px); background-position: right bottom; background-size: cover; mask-image: linear-gradient(to bottom, transparent, #000 28%); }
+  .hero::before { top: auto; height: clamp(122px, 23vw, 157px); background-image: url("/assets/tel-aviv-at-sunset.webp"); background-position: right bottom; background-size: cover; mask-image: linear-gradient(to bottom, transparent, #000 28%); }
   .hero p { max-width: 27ch; font-size: .98rem; margin-top: 12px; }
   .hero h1 { font-size: clamp(3.2rem, 10vw, 4.3rem); }
   .workbench { grid-template-columns: 1fr; padding: 27px 4px 36px; gap: 31px; }
