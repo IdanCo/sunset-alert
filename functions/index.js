@@ -3,18 +3,36 @@ import { buildPreview, defaultOffice, officeFromIp, previewOffice } from './prev
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
+import { defineString } from 'firebase-functions/params';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { nextSunset } from './next-sunset.js';
 import { sendWebhook } from './webhook.js';
+import { createEmulatorWebhookCipher, createKmsWebhookCipher } from './webhook-credentials.js';
 import { registration } from './registration.js';
 import { buildSunsetMessage } from './build-sunset-message.js';
 import { createWeatherForecast } from './weather-forecast.js';
 
-initializeApp();
+const app = initializeApp();
 const db = getFirestore();
 const alerts = db.collection('alerts');
 const region = 'europe-west1';
+const projectId = app.options.projectId ?? process.env.GCLOUD_PROJECT;
+const emulated = process.env.FUNCTIONS_EMULATOR === 'true';
+const registerAccount = emulated ? undefined : defineString('REGISTER_SERVICE_ACCOUNT');
+const deliveryAccount = emulated ? undefined : defineString('DELIVERY_SERVICE_ACCOUNT');
+const kmsKey = emulated ? undefined : defineString('WEBHOOK_KMS_KEY');
+let webhookCipher;
+
+function getWebhookCipher() {
+  const emulator = emulated ||
+    (projectId?.startsWith('demo-') && process.env.FIRESTORE_EMULATOR_HOST);
+  webhookCipher ??= emulator
+    ? createEmulatorWebhookCipher(process.env.WEBHOOK_EMULATOR_KEY)
+    : createKmsWebhookCipher(kmsKey.value());
+  return webhookCipher;
+}
+
 const weatherCache = db.collection('weatherForecastCache');
 const weatherForecast = createWeatherForecast({
   readCache: async (key) => (await weatherCache.doc(key).get()).data(),
@@ -60,7 +78,7 @@ export const preview = onRequest({ region, maxInstances: 1, memory: '512MiB' }, 
   return res.json({ ...result, locationSource: automatic ? detected ? 'ip' : 'fallback' : 'selected' });
 });
 
-export const register = onRequest({ region, maxInstances: 2 }, async (req, res) => {
+export const register = onRequest({ region, maxInstances: 2, serviceAccount: registerAccount }, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.set('Allow', 'POST').status(405).end();
   if (!req.is('application/json')) return res.status(415).end();
@@ -71,7 +89,12 @@ export const register = onRequest({ region, maxInstances: 2 }, async (req, res) 
   if (!next) return res.status(400).json({ error: 'No sunset was found for that location.' });
   const id = createHash('sha256').update(alert.webhook).digest('hex');
   try {
-    const record = { ...alert, next, updatedAt: FieldValue.serverTimestamp() };
+    const { webhook, ...settings } = alert;
+    const webhookCiphertext = await getWebhookCipher().encrypt(webhook, id);
+    const record = {
+      ...settings, webhookCiphertext, webhook: FieldValue.delete(),
+      next, updatedAt: FieldValue.serverTimestamp(),
+    };
     await alerts.doc(id).set(record, { merge: true });
     return res.json({ nextAlert: new Date(next.fireAt).toISOString(), timezone: alert.timezone });
   } catch {
@@ -99,11 +122,13 @@ export async function deliverDue(now, send = fetch, database = db, options = mes
         claimed.next.fireAt + 120_000,
         claimed.next.sunsetAt + (claimed.offsetMinutes === 0 ? 60_000 : 0),
       );
-      if (now.getTime() < deadline) {
+      if (now.getTime() < deadline && claimed.webhookCiphertext) {
         status = 'failed';
         try {
           const { message } = await buildSunsetMessage(claimed, options);
-          if (await sendWebhook(claimed, message, send)) status = 'sent';
+          const decrypt = options.decryptWebhook ?? getWebhookCipher().decrypt;
+          const webhook = await decrypt(claimed.webhookCiphertext, ref.id);
+          if (await sendWebhook({ platform: claimed.platform, webhook }, message, send)) status = 'sent';
         } catch {
           // Network errors may contain the webhook URL. Record the status only.
         }
@@ -120,6 +145,8 @@ export async function deliverDue(now, send = fetch, database = db, options = mes
   }));
 }
 
-export const scheduleAlerts = onSchedule({ region, schedule: '* * * * *', maxInstances: 1 }, async () => {
+export const scheduleAlerts = onSchedule({
+  region, schedule: '* * * * *', maxInstances: 1, serviceAccount: deliveryAccount,
+}, async () => {
   await deliverDue(new Date());
 });
