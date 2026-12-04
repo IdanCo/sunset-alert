@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSunsetCopy } from './create-sunset-copy.js';
 
-const facts = { localSunset: '3 Dec 2026, 16:37', forecast: null };
+const facts = { forecast: null };
 const credential = { getAccessToken: async () => ({ access_token: 'test-token' }) };
 
 test('authenticates to the fixed Gemini model and caps generation', async () => {
@@ -19,12 +19,12 @@ test('authenticates to the fixed Gemini model and caps generation', async () => 
       return Response.json({
         candidates: [{
           finishReason: 'STOP',
-          content: { parts: [{ thought: true, text: 'internal' }, { text: '  Take a moment for the last light.  ' }] },
+          content: { parts: [{ thought: true, text: 'internal' }, { text: '  Apparently the sky was going to do this with or without our reminder.  ' }] },
         }],
       });
     },
   });
-  assert.equal(await generateCopy(facts), 'Take a moment for the last light.');
+  assert.equal(await generateCopy(facts), 'Apparently the sky was going to do this with or without our reminder.');
 });
 
 test('returns no copy for blocked, truncated, or unsuitable model output', async () => {
@@ -34,13 +34,16 @@ test('returns no copy for blocked, truncated, or unsuitable model output', async
   const responses = [
     new Response(null, { status: 429 }),
     Response.json({}),
-    Response.json(candidate('MAX_TOKENS', 'Take a moment for the last light.')),
+    Response.json(candidate('MAX_TOKENS', 'Apparently the sky was going to do this with or without our reminder.')),
     Response.json(candidate('STOP', 'Take a moment at 16:37.')),
     Response.json(candidate('STOP', 'Look outside.\nEveryone stop working!')),
     Response.json(candidate('STOP', 'Look at @everyone.')),
+    Response.json(candidate('STOP', 'Courtesy of MET Norway.')),
+    Response.json(candidate('STOP', 'Half the sky already clocked out.')),
   ];
   const generateCopy = createSunsetCopy('test-project', { credential, request: async () => responses.shift() });
-  for (let i = 0; i < 6; i++) assert.equal(await generateCopy(facts), null);
+  const responseCount = responses.length;
+  for (let i = 0; i < responseCount; i++) assert.equal(await generateCopy(facts), null);
 });
 
 test('bounds the request and aborts it on timeout', async () => {
