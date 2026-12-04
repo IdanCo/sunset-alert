@@ -1,10 +1,5 @@
-const offices = {
-  'tel-aviv': { name: 'Tel Aviv', latitude: 32.08, longitude: 34.78, timezone: 'Asia/Jerusalem' },
-  london: { name: 'London', latitude: 51.51, longitude: -0.12, timezone: 'Europe/London' },
-  'new-york': { name: 'New York', latitude: 40.71, longitude: -74.01, timezone: 'America/New_York' },
-  'san-francisco': { name: 'San Francisco', latitude: 37.77, longitude: -122.42, timezone: 'America/Los_Angeles' },
-  sydney: { name: 'Sydney', latitude: -33.87, longitude: 151.21, timezone: 'Australia/Sydney' },
-};
+import { officeLocation } from './office-location.js';
+
 const form = document.querySelector('form');
 const city = document.querySelector('#city');
 const platform = form.elements.platform;
@@ -13,26 +8,16 @@ const setupGuide = document.querySelector('#setup-guide');
 const sampleCard = document.querySelector('.message-card');
 const custom = document.querySelector('#custom');
 const result = document.querySelector('#result');
-const submit = form.querySelector('button');
+const submit = form.querySelector('[type=submit]');
 
 const sampleMessage = document.querySelector('#sample-message');
 const previewStatus = document.querySelector('#preview-status');
 const sampleTime = document.querySelector('#sample-time');
 const offset = form.elements.offsetMinutes;
-let detectedOffice = null;
 let previewRequest;
 let previewTimer;
 let generation = 0;
-const autoOption = city.querySelector('[value="auto"]');
-
-function selectedOffice() {
-  if (city.value === 'auto') return detectedOffice;
-  if (city.value !== 'custom') return offices[city.value];
-  const { name, latitude, longitude, timezone } = form.elements;
-  if (![name, latitude, longitude, timezone].every(field => field.validity.valid)) return null;
-  return { name: name.value.trim(), latitude: latitude.valueAsNumber,
-    longitude: longitude.valueAsNumber, timezone: timezone.value.trim() };
-}
+const locationPicker = officeLocation(form, updatePreview);
 
 function updatePlatform() {
   const teams = platform.value === 'teams';
@@ -55,12 +40,7 @@ function updatePlatform() {
 
 function renderPreview(payload) {
   const { office, next, message, hasForecast, locationSource } = payload;
-  if (city.value === 'auto') {
-    detectedOffice = office;
-    autoOption.textContent = office.name + (locationSource === 'ip' ? ' (approximate)' : ' (default)');
-  }
-  const locationNote = city.value === 'auto'
-    ? (locationSource === 'ip' ? 'Approximate IP location. ' : 'IP location unavailable; using Tel Aviv. ') : '';
+  const locationNote = locationSource === 'fallback' ? 'Example location: ' + office.name + '. ' : '';
   sampleTime.textContent = next ? new Intl.DateTimeFormat('en-US', {
     timeZone: office.timezone, hour: 'numeric', minute: '2-digit',
   }).format(next.fireAt) : '';
@@ -88,22 +68,9 @@ function renderPreview(payload) {
     : 'No upcoming sunset available.');
 }
 
-async function fetchPreview(version) {
-  const office = selectedOffice();
-  if (city.value !== 'auto' && !office) {
-    previewStatus.textContent = 'Enter valid office coordinates and a time zone to preview.';
-    sampleMessage.textContent = 'Choose your office location.';
-    return;
-  }
-  if (!offset.validity.valid) {
-    previewStatus.textContent = 'Enter a lead time from 0 to 120 minutes.';
-    sampleMessage.textContent = 'Choose your reminder time.';
-    return;
-  }
-  const params = new URLSearchParams(city.value === 'auto' ? {} : office);
-  params.set('offset', offset.value);
-  previewRequest = new AbortController();
-  const controller = previewRequest;
+async function fetchPreview(version, params) {
+  const controller = new AbortController();
+  previewRequest = controller;
   const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
     const response = await fetch('/api/preview?' + params, { signal: controller.signal });
@@ -114,26 +81,37 @@ async function fetchPreview(version) {
     if (version !== generation) return;
     sampleMessage.textContent = 'Sunset preview is temporarily unavailable.';
     previewStatus.textContent = 'Choose or change your office location to try again.';
-    if (city.value === 'auto' && !detectedOffice) autoOption.textContent = 'Detect my location (unavailable)';
   } finally {
     clearTimeout(timeout);
   }
 }
 
 function updatePreview() {
-  custom.hidden = city.value !== 'custom';
-  custom.disabled = custom.hidden;
   clearTimeout(previewTimer);
   previewRequest?.abort();
   const version = ++generation;
+  const office = locationPicker.office();
+  const example = !office && custom.hidden && !city.value;
   sampleTime.textContent = '';
+  if (!office && !example) {
+    sampleMessage.textContent = 'Choose your office location.';
+    previewStatus.textContent = custom.hidden ? 'Select a city to see its forecast.' : 'Enter your office details to see its forecast.';
+    return;
+  }
+  if (!offset.validity.valid) {
+    sampleMessage.textContent = 'Choose your reminder time.';
+    previewStatus.textContent = 'Enter a lead time from 0 to 120 minutes.';
+    return;
+  }
+
+  const params = new URLSearchParams(office ?? { example: '1' });
+  params.set('offset', offset.value);
   sampleMessage.textContent = 'Loading your sunset forecast…';
-  previewStatus.textContent = city.value === 'auto' ? 'Finding your approximate location…' : 'Updating the forecast…';
-  previewTimer = setTimeout(() => fetchPreview(version), 250);
+  previewStatus.textContent = example ? 'Loading the example forecast…' : 'Updating the forecast…';
+  previewTimer = setTimeout(() => fetchPreview(version, params), 250);
 }
 
 platform.addEventListener('change', updatePlatform);
-city.addEventListener('change', updatePreview);
 offset.addEventListener('input', updatePreview);
 custom.addEventListener('input', updatePreview);
 window.addEventListener('pageshow', updatePreview);
@@ -144,12 +122,8 @@ updatePreview();
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(form);
-  const office = selectedOffice();
-  if (!office) {
-    result.dataset.state = 'error';
-    result.textContent = 'Please select an office location or wait for location detection.';
-    return;
-  }
+  const office = locationPicker.value();
+  if (!office) return;
   submit.disabled = true;
   submit.firstChild.textContent = 'Registering… ';
   result.dataset.state = '';

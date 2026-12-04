@@ -52,6 +52,23 @@ function messageOptions() {
   };
 }
 
+async function detectOffice(ip) {
+  try {
+    const { default: geoip } = await import('geoip-lite');
+    return officeFromIp(ip, address => geoip.lookup(address));
+  } catch {
+    // Geolocation is optional when the database is unavailable.
+    return null;
+  }
+}
+
+export const officeSuggestion = onRequest({ region, maxInstances: 2, memory: '512MiB' }, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET') return res.set('Allow', 'GET').status(405).end();
+  const office = await detectOffice(req.ip);
+  return office ? res.json({ office }) : res.status(204).end();
+});
+
 export const preview = onRequest({ region, maxInstances: 1, memory: '512MiB' }, async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') return res.set('Allow', 'GET').status(405).end();
@@ -60,15 +77,7 @@ export const preview = onRequest({ region, maxInstances: 1, memory: '512MiB' }, 
     return res.status(400).json({ error: 'Invalid lead time.' });
   }
   const automatic = [name, latitude, longitude, timezone].every(value => value === undefined);
-  let detected = null;
-  if (automatic) {
-    try {
-      const { default: geoip } = await import('geoip-lite');
-      detected = officeFromIp(req.ip, ip => geoip.lookup(ip));
-    } catch {
-      // A missing geolocation database must not prevent a preview.
-    }
-  }
+  const detected = automatic && req.query.example !== '1' ? await detectOffice(req.ip) : null;
   const office = automatic ? detected ?? defaultOffice : previewOffice({
     name, latitude: typeof latitude === 'string' && latitude.trim() ? Number(latitude) : NaN,
     longitude: typeof longitude === 'string' && longitude.trim() ? Number(longitude) : NaN, timezone,

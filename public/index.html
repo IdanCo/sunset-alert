@@ -59,16 +59,25 @@
           <a class="guide" id="setup-guide" href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer"><span id="setup-guide-title">Slack setup guide</span> <svg class="icon"><use href="#external"/></svg></a>
           <div class="settings">
             <div><label for="city">Office location</label>
-              <div class="select-wrap"><select id="city">
-                <option value="auto">Detect my location</option><option value="tel-aviv">Tel Aviv</option><option value="london">London</option>
-                <option value="new-york">New York</option><option value="san-francisco">San Francisco</option>
-                <option value="sydney">Sydney</option><option value="custom">Enter coordinates</option>
-              </select><svg class="icon"><use href="#chevron"/></svg></div>
+              <div class="city-picker">
+                <input id="city" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                  aria-controls="city-results" autocomplete="off" spellcheck="false" placeholder="Search for a city" required>
+                <ul id="city-results" role="listbox" aria-label="Cities" hidden></ul>
+              </div>
             </div>
             <div><label for="offset">Minutes before sunset</label>
               <input id="offset" name="offsetMinutes" type="number" min="0" max="120" value="15" required>
             </div>
           </div>
+          <div class="location-actions">
+            <button type="button" class="location-action" id="find-me">Find me</button>
+            <button type="button" class="location-action" id="enter-coordinates" aria-controls="custom" aria-expanded="false">Enter coordinates</button>
+          </div>
+          <div class="location-suggestion" id="location-suggestion" hidden>
+            <button type="button" class="location-action" id="use-suggestion"></button>
+            <span>Approximate IP location</span>
+          </div>
+          <p class="hint" id="location-status" role="status"></p>
           <fieldset id="custom" hidden disabled>
             <legend>Office coordinates</legend>
             <label for="office-name">Location name</label><input id="office-name" name="name" required maxlength="80">
@@ -95,13 +104,14 @@
             </div>
           </div>
         </div>
-        <p class="example"><svg class="icon"><use href="#clock"/></svg><span id="preview-status" role="status">Finding your approximate location…</span></p>
+        <p class="example"><svg class="icon"><use href="#clock"/></svg><span id="preview-status" role="status">Loading the example forecast…</span></p>
       </aside>
     </div>
   </main>
   <footer class="credits frame">
     <span>Made by <a href="https://idancohen.com">Idan Cohen</a> · <a href="https://github.com/IdanCo/sunset-alert">Source on GitHub</a></span>
     <span>Weather data: <a href="https://www.met.no/en">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+    <span>City data: <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
     <span>Includes GeoLite2 data created by <a href="https://www.maxmind.com">MaxMind</a>.</span>
   </footer>
 </body>

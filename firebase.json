@@ -1,7 +1,11 @@
 {
   "hosting": {
     "public": "public",
-    "rewrites": [{ "source": "/api/register", "function": { "functionId": "register", "region": "europe-west1" } }, { "source": "/api/preview", "function": { "functionId": "preview", "region": "europe-west1" } }],
+    "rewrites": [
+      { "source": "/api/register", "function": { "functionId": "register", "region": "europe-west1" } },
+      { "source": "/api/preview", "function": { "functionId": "preview", "region": "europe-west1" } },
+      { "source": "/api/office-suggestion", "function": { "functionId": "officeSuggestion", "region": "europe-west1" } }
+    ],
     "headers": [{ "source": "**", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }] }]
   },
   "functions": { "source": "functions", "runtime": "nodejs22" },
