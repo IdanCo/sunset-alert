@@ -40,25 +40,3 @@ test('falls back to honest astronomical-only copy when the forecast fails', asyn
   assert.match(result.message, /sunset at/);
   assert.doesNotMatch(result.message, /forecast|MET Norway/);
 });
-
-test('Gemini receives no weather claims when the forecast fails, and its own failure is optional', async () => {
-  const result = await buildPreview(defaultOffice, 15, now, {
-    forecast: async () => { throw new Error('offline'); },
-    generateCopy: async facts => {
-      assert.equal(facts.forecast, null);
-      assert.match(facts.localSunset, /3 Dec 2026/);
-      return 'Take a moment to look outside.';
-    },
-  });
-  assert.equal(result.hasForecast, false);
-  assert.match(result.message, /Take a moment to look outside/);
-  assert.doesNotMatch(result.message, /MET Norway/);
-
-  const fallback = await buildPreview(defaultOffice, 15, now, {
-    forecast: async () => ({ cloud: 55, precipitation: 0 }),
-    generateCopy: async () => { throw new Error('Gemini offline'); },
-  });
-  assert.equal(fallback.hasForecast, true);
-  assert.match(fallback.message, /Partly cloudy/);
-  assert.match(fallback.message, /MET Norway/);
-});

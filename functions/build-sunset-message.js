@@ -17,18 +17,12 @@ async function boundedForecast(forecast, alert) {
 }
 
 // Both preview and delivery use this pipeline. Only the caller chooses the
-// scheduled sunset; forecast retrieval, Gemini enrichment and fallback are shared.
-export async function buildSunsetMessage(alert, { forecast, generateCopy } = {}) {
+// scheduled sunset; forecast retrieval and deterministic formatting are shared.
+export async function buildSunsetMessage(alert, { forecast } = {}) {
   const conditions = await boundedForecast(forecast, alert);
   const phrase = weatherPhrase(conditions);
-  let copy = null;
-  try {
-    copy = await generateCopy?.({ localSunset: alert.next.localTime, forecast: phrase });
-  } catch {
-    // The deterministic reminder remains usable even if generation fails.
-  }
   return {
-    message: sunsetMessage(alert, conditions, copy),
+    message: sunsetMessage(alert, conditions),
     hasForecast: Boolean(phrase),
   };
 }
