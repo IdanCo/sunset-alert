@@ -5,16 +5,19 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { createSunsetCopy } from './create-sunset-copy.js';
 import { nextSunset } from './next-sunset.js';
 import { sendWebhook } from './webhook.js';
 import { registration } from './registration.js';
 import { buildSunsetMessage } from './build-sunset-message.js';
 import { createWeatherForecast } from './weather-forecast.js';
 
-initializeApp();
+const app = initializeApp();
 const db = getFirestore();
 const alerts = db.collection('alerts');
 const region = 'europe-west1';
+const projectId = app.options.projectId ?? process.env.GCLOUD_PROJECT;
+const generateSunsetCopy = projectId ? createSunsetCopy(projectId) : null;
 const weatherCache = db.collection('weatherForecastCache');
 const weatherForecast = createWeatherForecast({
   readCache: async (key) => (await weatherCache.doc(key).get()).data(),
@@ -31,6 +34,7 @@ const weatherForecast = createWeatherForecast({
 function messageOptions() {
   return {
     forecast: process.env.MET_NORWAY_FORECAST_ENABLED === 'true' ? weatherForecast : null,
+    generateCopy: process.env.GEMINI_SUNSET_COPY_ENABLED === 'true' ? generateSunsetCopy : null,
   };
 }
 

@@ -35,23 +35,25 @@ export function sunsetContext({ latitude, longitude, timezone, next }) {
   return context;
 }
 
-export function sunsetMessage(alert, forecast = null) {
-  const { name } = alert;
-  const { daylightMinutes, duskLocalTime } = sunsetContext(alert);
-  const facts = [];
-  let sunsetTime = alert.next.localTime;
+function sunsetTime(alert) {
   // Ordinary daily alerts don't need a date; retain it across midnight.
   try {
     const calendar = new Intl.DateTimeFormat('en-GB', { timeZone: alert.timezone, dateStyle: 'medium' });
     const sunset = new Date(alert.next.sunsetAt);
     const fire = new Date(alert.next.fireAt);
     if (calendar.format(sunset) === calendar.format(fire)) {
-      sunsetTime = new Intl.DateTimeFormat('en-GB', { timeZone: alert.timezone, timeStyle: 'short' }).format(sunset);
+      return new Intl.DateTimeFormat('en-GB', { timeZone: alert.timezone, timeStyle: 'short' }).format(sunset);
     }
   } catch {
     // Stored localTime is authoritative if formatting fails.
   }
-  const base = '🌅 ' + name + ' — sunset at ' + sunsetTime + ' (local time).';
+  return alert.next.localTime;
+}
+
+export function sunsetMessage(alert, forecast = null) {
+  const { daylightMinutes, duskLocalTime } = sunsetContext(alert);
+  const facts = [];
+  const base = '🌅 ' + alert.name + ' — sunset at ' + sunsetTime(alert) + ' (local time).';
   const phrase = weatherPhrase(forecast);
   if (phrase) facts.push(phrase);
   if (duskLocalTime !== undefined) {
@@ -63,6 +65,5 @@ export function sunsetMessage(alert, forecast = null) {
   } else if (daylightMinutes !== undefined) {
     facts.push('Daylight today: about ' + Math.floor(daylightMinutes / 60) + 'h ' + daylightMinutes % 60 + 'm.');
   }
-  if (phrase) facts.push('Forecast phrasing based on MET Norway data (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/');
   return [base, ...facts].join('\n');
 }

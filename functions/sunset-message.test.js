@@ -69,13 +69,19 @@ test('omits unavailable or mismatched estimates and preserves the original messa
   assert.deepEqual(sunsetContext({ ...alert, timezone: 'invalid' }), { daylightMinutes: 613 });
 });
 
-test('uses forecast-informed wording and attribution only when weather is available', () => {
+test('includes forecast wording and twilight in a three-line reminder when weather is available', () => {
   const alert = scheduledAlert(telAviv, '2026-12-03T12:00:00Z');
   assert.equal(sunsetMessage(alert, { cloud: 50, precipitation: 0, symbol: 'partlycloudy_day' }), [
     '🌅 Tel Aviv — sunset at 16:37 (local time).',
     'Partly cloudy skies are forecast — there may be a colorful sunset.',
     "You'll have about 27 minutes of civil twilight after sunset (until around 17:04).",
-    'Forecast phrasing based on MET Norway data (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/',
   ].join('\n'));
   assert.doesNotMatch(sunsetMessage(alert), /forecast|MET Norway/i);
+});
+
+test('preserves the local sunset date when the reminder crosses midnight', () => {
+  const alert = scheduledAlert(telAviv, '2026-12-03T12:00:00Z');
+  alert.next.fireAt -= 24 * 60 * 60_000;
+  assert.equal(sunsetMessage(alert).split('\n')[0],
+    '🌅 Tel Aviv — sunset at ' + alert.next.localTime + ' (local time).');
 });
