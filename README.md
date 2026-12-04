@@ -4,6 +4,10 @@ Send a daily reminder to Slack or Microsoft Teams shortly before sunset at your 
 
 Firebase Hosting serves the registration form. Cloud Functions register channels and deliver reminders, and Firestore stores scheduling data. See [weather and forecast setup](WEATHER.md) for optional message enrichment.
 
+## Hosting releases
+
+On a new release machine, use Node.js 22 and run `npm ci` and `npx playwright install --only-shell chromium`. The Firebase Hosting predeploy hook runs `npm run test:hosting` and cancels the release if the browser check fails. It loads live assets and then the candidate in the same browser session, with local responses for the registration form's preview and IP lookup APIs.
+
 ## Webhook credentials
 
 A webhook URL authorizes posting to its configured destination. Registration encrypts the URL with Cloud KMS before writing it to Firestore. The database stores ciphertext and alert settings. The scheduled worker decrypts the URL in memory before delivery and checks the destination before posting. The encrypted value is bound to its alert document. Application responses and logs omit the URL.
