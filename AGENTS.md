@@ -22,6 +22,8 @@ Use the draft’s field names consistently across storage, scheduling, and tests
 
 Use fixed dates, coordinates, and a controllable clock. Compare sunset times with published NOAA values for at least five cities, including daylight-saving transitions. The draft allows a one-minute difference at latitudes within 65° of the equator. Cover dates without a sunset and overlapping worker runs. Holiday filtering is a later feature. For example, delivering the same `alertId:localDate` twice should produce one Slack post. Keep tests alongside the source as `*.test.js`.
 
+For Hosting changes that alter how JavaScript uses the form, test an upgrade in a browser with the prior release's assets cached. Navigate to the updated page in the same browser context without clearing the cache. Verify that the initial preview loads, city selection updates it, and no uncaught startup error occurs. Confirm that the page and JavaScript responses require revalidation in production.
+
 ## Commits and Pull Requests
 
 This workspace has no Git history. Use short, imperative commit subjects such as `Skip alerts after local sunset`. In each pull request, describe the behavior change and how you verified it. Link the relevant spec requirement when available, such as FR-8 for duplicate prevention. Include a screenshot or sample Slack message when the visible output changes.

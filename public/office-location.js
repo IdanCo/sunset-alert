@@ -70,7 +70,7 @@ export function officeLocation(form, onChange) {
   }
 
   function getCatalog() {
-    catalog ??= import('./assets/cities.js').then(({ default: rows }) =>
+    catalog ??= import('./assets/cities.js?v=2').then(({ default: rows }) =>
       rows.map(([name, code, region, latitude, longitude, timezone, aliases = '']) => {
         const country = countryNames.of(code);
         const area = [region, country].filter(Boolean).join(', ');

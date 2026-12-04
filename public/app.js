@@ -1,4 +1,4 @@
-import { officeLocation } from './office-location.js';
+import { officeLocation } from './office-location.js?v=2';
 
 const form = document.querySelector('form');
 const city = document.querySelector('#city');
