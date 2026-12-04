@@ -71,22 +71,8 @@
           </div>
           <div class="location-actions">
             <button type="button" class="location-action" id="find-me">Find me</button>
-            <button type="button" class="location-action" id="enter-coordinates" aria-controls="custom" aria-expanded="false">Enter coordinates</button>
-          </div>
-          <div class="location-suggestion" id="location-suggestion" hidden>
-            <button type="button" class="location-action" id="use-suggestion"></button>
-            <span>Approximate IP location</span>
           </div>
           <p class="hint" id="location-status" role="status"></p>
-          <fieldset id="custom" hidden disabled>
-            <legend>Office coordinates</legend>
-            <label for="office-name">Location name</label><input id="office-name" name="name" required maxlength="80">
-            <div class="coordinates">
-              <div><label for="lat">Latitude</label><input id="lat" name="latitude" type="number" min="-90" max="90" step="any" required></div>
-              <div><label for="lon">Longitude</label><input id="lon" name="longitude" type="number" min="-180" max="180" step="any" required></div>
-            </div>
-            <label for="timezone">Time zone</label><input id="timezone" name="timezone" required maxlength="80" placeholder="Asia/Jerusalem">
-          </fieldset>
           <button type="submit">Register channel <svg class="icon"><use href="#arrow"/></svg></button>
           <p class="private"><svg class="icon"><use href="#lock"/></svg>Your webhook is encrypted before storage.</p>
           <p id="result" role="status" aria-live="polite"></p>

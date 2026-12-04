@@ -7,7 +7,7 @@
 export default [
   ["Tel Aviv","IL","",32.08088,34.78057,"Asia/Jerusalem"],
   ["London","GB","",51.50853,-0.12574,"Europe/London"],
-  ["New York City","US","New York",40.71427,-74.00597,"America/New_York"],
+  ["New York City","US","New York",40.71427,-74.00597,"America/New_York","New York"],
   ["San Francisco","US","California",37.77493,-122.41942,"America/Los_Angeles"],
   ["Sydney","AU","New South Wales",-33.86785,151.20732,"Australia/Sydney"],
   ["Shanghai","CN","",31.22222,121.45806,"Asia/Shanghai"],
