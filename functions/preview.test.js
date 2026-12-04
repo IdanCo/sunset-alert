@@ -28,7 +28,7 @@ test('preview uses forecast at the actual next sunset and reflects reminder lead
   assert.match(result.message, /Tel Aviv — sunset at 16:3\d/);
   assert.match(result.message, /Partly cloudy/);
   assert.match(result.message, /civil twilight/);
-  assert.match(result.message, /MET Norway/);
+  assert.doesNotMatch(result.message, /MET Norway|CC BY/);
   const tomorrow = await buildPreview(defaultOffice, 15, new Date('2026-12-03T15:00:00Z'));
   assert.ok(tomorrow.next.sunsetAt > result.next.sunsetAt);
   assert.equal(tomorrow.hasForecast, false);

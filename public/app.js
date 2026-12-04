@@ -45,20 +45,6 @@ function renderPreview(payload) {
     timeZone: office.timezone, hour: 'numeric', minute: '2-digit',
   }).format(next.fireAt) : '';
   sampleMessage.textContent = message ?? 'No upcoming sunset was found for this location.';
-  if (hasForecast) {
-    // Link the shared formatter's plain-text license URL without injecting HTML.
-    const license = 'https://creativecommons.org/licenses/by/4.0/';
-    const suffix = '(CC BY 4.0): ' + license;
-    if (message.endsWith(suffix)) {
-      sampleMessage.textContent = message.slice(0, -suffix.length) + '(';
-      const link = document.createElement('a');
-      link.href = license;
-      link.textContent = 'CC BY 4.0';
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      sampleMessage.append(link, ').');
-    }
-  }
   const date = next ? new Intl.DateTimeFormat('en-GB', {
     timeZone: office.timezone, dateStyle: 'medium',
   }).format(next.sunsetAt) : '';

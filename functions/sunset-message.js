@@ -63,6 +63,5 @@ export function sunsetMessage(alert, forecast = null) {
   } else if (daylightMinutes !== undefined) {
     facts.push('Daylight today: about ' + Math.floor(daylightMinutes / 60) + 'h ' + daylightMinutes % 60 + 'm.');
   }
-  if (phrase) facts.push('Forecast phrasing based on MET Norway data (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/');
   return [base, ...facts].join('\n');
 }

@@ -1,6 +1,6 @@
 # Sunset weather forecasts
 
-Weather enrichment uses the global [MET Norway Locationforecast API](https://api.met.no/weatherapi/locationforecast/2.0/documentation). The service is free for commercial as well as noncommercial use within its limits and requires no API key ([FAQ](https://api.met.no/doc/FAQ)). Operators must review and accept its [terms](https://api.met.no/doc/TermsOfService) themselves before enabling live calls. Data is [CC BY 4.0](https://api.met.no/doc/License); notifications attribute the source, indicate that the phrasing is derived, and link to the licence.
+Weather enrichment uses the global [MET Norway Locationforecast API](https://api.met.no/weatherapi/locationforecast/2.0/documentation). The service is free for commercial as well as noncommercial use within its limits and requires no API key ([FAQ](https://api.met.no/doc/FAQ)). Operators must review and accept its [terms](https://api.met.no/doc/TermsOfService) themselves before enabling live calls. The website footer credits MET Norway, indicates that the forecast wording is derived, and links to the CC BY 4.0 licence ([data policy](https://api.met.no/doc/License)).
 
 The feature defaults to off. To opt in after reviewing the terms, set the non-secret Firebase Functions environment variable `MET_NORWAY_FORECAST_ENABLED=true` (for example in `functions/.env.sunset-alert-idan`) and deploy normally. No account registration or payment is required. Do not deploy merely to test the preview.
 
