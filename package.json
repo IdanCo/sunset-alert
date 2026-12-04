@@ -1,0 +1,11 @@
+{
+  "name": "sunset-alert-hosting",
+  "private": true,
+  "engines": { "node": "22" },
+  "scripts": {
+    "test:hosting": "node scripts/check-hosting-upgrade.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
