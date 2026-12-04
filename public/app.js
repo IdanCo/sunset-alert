@@ -6,7 +6,6 @@ const platform = form.elements.platform;
 const webhook = form.elements.webhook;
 const setupGuide = document.querySelector('#setup-guide');
 const sampleCard = document.querySelector('.message-card');
-const custom = document.querySelector('#custom');
 const result = document.querySelector('#result');
 const submit = form.querySelector('[type=submit]');
 
@@ -77,11 +76,11 @@ function updatePreview() {
   previewRequest?.abort();
   const version = ++generation;
   const office = locationPicker.office();
-  const example = !office && custom.hidden && !city.value;
+  const example = !office && !city.value;
   sampleTime.textContent = '';
   if (!office && !example) {
     sampleMessage.textContent = 'Choose your office location.';
-    previewStatus.textContent = custom.hidden ? 'Select a city to see its forecast.' : 'Enter your office details to see its forecast.';
+    previewStatus.textContent = 'Select a city to see its forecast.';
     return;
   }
   if (!offset.validity.valid) {
@@ -99,7 +98,6 @@ function updatePreview() {
 
 platform.addEventListener('change', updatePlatform);
 offset.addEventListener('input', updatePreview);
-custom.addEventListener('input', updatePreview);
 window.addEventListener('pageshow', updatePreview);
 setInterval(updatePreview, 60 * 60_000);
 updatePlatform();
